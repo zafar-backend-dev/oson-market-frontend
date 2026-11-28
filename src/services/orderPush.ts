@@ -7,7 +7,7 @@ import { getOrderStatusLabel } from '../utils/orderStatus';
 import { enableOrderAlerts, showChatAlert, showOrderAlert } from './orderAlerts';
 
 const DEVICE_KEY = 'oson_market_order_push_token';
-const deviceUrl = new URL('/api/orders/notifications/device', API_BASE_URL).href;
+const deviceUrl = `${API_BASE_URL}/api/orders/notifications/device`;
 
 export function startOrderPush(language: Language, accessToken: () => string | null): () => void {
   if (Capacitor.getPlatform() !== 'android') return () => {};

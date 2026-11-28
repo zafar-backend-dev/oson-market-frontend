@@ -459,7 +459,7 @@ export function SupportChat({ admin = false, onBack, actorId, token, language, r
     pinnedToLatest.current = true;
     setShowLatest(false);
     function connect() {
-      const url = new URL(admin ? '/ws/admin/chat' : '/ws/mobile/chat', API_BASE_URL || location.origin);
+      const url = new URL(`${API_BASE_URL}${admin ? '/ws/admin/chat' : '/ws/mobile/chat'}`);
       url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
       const ws = new WebSocket(url);
       connected = ws;

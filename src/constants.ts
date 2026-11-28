@@ -1,9 +1,10 @@
 // export const BACKEND_API_URL = 'http://localhost:8080';
 export const BACKEND_API_URL = 'https://api.osonmarket24.uz';
 
-export const API_BASE_URL =
-  (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/+$/, '') ||
-  BACKEND_API_URL;
+const configuredApiBase = import.meta.env.VITE_API_BASE_URL?.trim();
+export const API_BASE_URL = configuredApiBase
+  ? new URL(configuredApiBase, window.location.origin).href.replace(/\/+$/, '')
+  : BACKEND_API_URL;
 
 export const PUBLIC_SITE_ORIGIN = 'https://osonmarket24.uz';
 

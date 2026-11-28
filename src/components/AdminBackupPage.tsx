@@ -4,7 +4,7 @@ import type { Language } from '../types/auth';
 
 type Request = (method: 'GET' | 'POST', path: string, body?: string) => Promise<Response>;
 type Archive = { name: string; modifiedAt: string; size: number; integrity: string };
-type Event = { id: string; actor: string | null; operation: string; state: string; createdAt: string; result: string | null };
+type Event = { id: string; actor: string | null; operation: string; state: string; createdAt: string; finishedAt: string | null; archive: string | null; result: string | null };
 type Settings = { enabled: boolean; time: string; retentionDays: number };
 type Dashboard = {
   configured: boolean; settings: Settings; nextBackup: string | null; lastBackup: string | null;
@@ -27,6 +27,8 @@ export function AdminBackupPage({ language, request }: { language: Language; req
   const [challenge, setChallenge] = useState('');
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
+  const [jobId, setJobId] = useState<string>();
+  const [notice, setNotice] = useState<'downloading' | 'downloaded' | 'settings'>();
 
   useEffect(() => {
     let alive = true;
@@ -80,20 +82,27 @@ export function AdminBackupPage({ language, request }: { language: Language; req
     try {
       if (action.operation === 'SETTINGS') {
         await post('/settings', { ...action.settings, otp });
+        setNotice('settings');
         setSettings(undefined);
       } else if (action.operation === 'DOWNLOAD') {
+        setNotice('downloading');
         const response = await post('/download', { archive: action.archive, otp });
-        const url = URL.createObjectURL(await response.blob());
+        const blob = await response.blob();
+        if (!blob.size) throw Error(t('Yuklangan fayl bo‘sh.', 'Получен пустой файл.'));
+        const url = URL.createObjectURL(blob);
         const link = document.createElement('a');
         link.href = url;
         link.download = action.archive!;
         link.click();
         window.setTimeout(() => URL.revokeObjectURL(url), 30000);
+        setNotice('downloaded');
       } else {
-        await post('/jobs', { operation: action.operation, archive: action.archive, otp });
+        const job: { id: string } = await (await post('/jobs', { operation: action.operation, archive: action.archive, otp })).json();
+        setJobId(job.id);
       }
       setAction(undefined);
     } catch (failure) {
+      setNotice(undefined);
       setError((failure as Error).message);
     } finally {
       setChallenge('');
@@ -103,18 +112,24 @@ export function AdminBackupPage({ language, request }: { language: Language; req
   }
 
   const start = (operation: string, name?: string, config?: Settings) => {
+    setNotice(undefined);
+    setJobId(undefined);
     setError('');
     setChallenge('');
     setCode('');
     setAction({ operation, archive: name, settings: config });
   };
   const date = (stamp: string | null) => stamp ? new Date(stamp).toLocaleString(ru ? 'ru-RU' : 'uz-UZ') : '—';
-  const bytes = (value: number | null) => value == null ? '—'
-    : new Intl.NumberFormat(ru ? 'ru-RU' : 'uz-UZ', { style: 'unit', unit: 'megabyte', maximumFractionDigits: 2 }).format(value / 1_000_000);
+  const bytes = (value: number | null) => {
+    if (value == null) return '-';
+    const [unit, divisor] = value >= 1_000_000 ? ['megabyte', 1_000_000] as const
+      : value >= 1_000 ? ['kilobyte', 1_000] as const : ['byte', 1] as const;
+    return new Intl.NumberFormat(ru ? 'ru-RU' : 'uz-UZ', { style: 'unit', unit, maximumFractionDigits: 2 }).format(value / divisor);
+  };
   const labels: Record<string, string> = {
     CREATE: t('Zaxira nusxasini yaratish', 'Создать резервную копию'),
     VERIFY: t('Nusxani tekshirish', 'Проверить копию'),
-    RESTORE_CHECK: t('Tiklash imkonini tekshirish', 'Проверить возможность восстановления'),
+    RESTORE_CHECK: t('Nusxa va himoyani tekshirish', 'Проверить копию и защиту'),
     DOWNLOAD: t('Yuklab olish', 'Скачать'),
     SETTINGS: t('Sozlamalarni saqlash', 'Сохранить настройки'),
     OTP_REQUEST: t('Tasdiqlash kodi so‘raldi', 'Запрошен код подтверждения'),
@@ -125,7 +140,7 @@ export function AdminBackupPage({ language, request }: { language: Language; req
     UNCONFIGURED: t('Sozlanmagan', 'Не настроено'),
     INTERRUPTED: t('Jarayon uzilib qoldi. Qayta urinib ko‘ring.', 'Операция прервалась. Попробуйте снова.'),
     TIMED_OUT: t('Jarayon uzoq davom etdi. Qayta urinib ko‘ring.', 'Операция заняла слишком много времени. Попробуйте снова.'),
-    CHECKPOINT_FAILED: t('O‘chirilgan hisoblar himoyasini tasdiqlab bo‘lmadi.', 'Не удалось подтвердить защиту удалённых аккаунтов.'),
+    CHECKPOINT_FAILED: t('O‘chirilgan hisoblar himoyasi tasdiqlanmadi. Server administratoridan alohida himoya reyestri va undan mustaqil saqlangan nazorat qiymatini tekshirishni so‘rang. Ular mos kelgach, qayta urinib ko‘ring.', 'Не удалось подтвердить защиту удалённых аккаунтов. Попросите администратора проверить отдельный реестр и сохранённую независимо от него контрольную сумму. Повторите проверку, когда они совпадут.'),
     ARCHIVE_CHECK_FAILED: t('Nusxani ochib tekshirib bo‘lmadi.', 'Не удалось открыть и проверить копию.'),
     OPERATION_FAILED: t('Amal bajarilmadi. Server administratoriga murojaat qiling.', 'Операция не выполнена. Обратитесь к администратору сервера.'),
   };
@@ -135,10 +150,32 @@ export function AdminBackupPage({ language, request }: { language: Language; req
   const primary = 'inline-flex min-h-11 items-center justify-center rounded-xl bg-green-700 px-4 py-2 text-sm font-semibold text-white hover:bg-green-800 focus-visible:ring-2 focus-visible:ring-green-700 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-600';
   const muted = 'text-sm leading-relaxed text-slate-600';
   const active = data?.events.find(event => event.state === 'QUEUED' || event.state === 'RUNNING');
+  const tracked = data?.events.find(event => event.id === jobId);
+  const pending = !!jobId && (!tracked || tracked.state === 'QUEUED' || tracked.state === 'RUNNING');
+  const shownJob = pending ? tracked : active ?? tracked;
+  const progress = pending || !!active || notice === 'downloading';
+  const failed = !notice && shownJob?.state === 'FAILED';
+  const done = notice === 'settings' || notice === 'downloaded' || (!notice && shownJob?.state === 'DONE');
+  const feedback = notice === 'settings' ? t('Sozlamalar saqlandi.', 'Настройки сохранены.')
+    : notice === 'downloading' ? t('Fayl yuklanmoqda…', 'Файл загружается…')
+    : notice === 'downloaded' ? t('Fayl olindi va brauzer yuklamalariga yuborildi.', 'Файл получен и передан в загрузки браузера.')
+    : failed ? status(shownJob.result ?? 'OPERATION_FAILED')
+    : done && shownJob?.operation === 'CREATE' ? t('Zaxira nusxasi yaratildi.', 'Резервная копия создана.')
+    : done && shownJob?.operation === 'VERIFY' ? t('Nusxa yaxlitligi tasdiqlandi.', 'Целостность копии подтверждена.')
+    : shownJob ? status(shownJob.operation) + ' · ' + status(shownJob.state)
+    : pending ? t('Amal navbatga qo‘yildi.', 'Операция поставлена в очередь.') : '';
+  const latestChecks = new Map<string, Event>();
+  for (const event of data?.events ?? []) {
+    if (event.operation !== 'VERIFY' || !event.archive || !event.finishedAt) continue;
+    const previous = latestChecks.get(event.archive);
+    if (!previous?.finishedAt || Date.parse(event.finishedAt) > Date.parse(previous.finishedAt)) {
+      latestChecks.set(event.archive, event);
+    }
+  }
   const editing = settings ?? data?.settings;
   const selectedArchive = data?.archives.find(item => item.name === archive);
   const unavailable = t('Zaxira nusxalash xizmati hozir ishlamayapti. Server administratoridan xizmatni yoqish va nusxalar saqlanadigan joyni sozlashni so‘rang.', 'Служба резервного копирования сейчас недоступна. Попросите администратора сервера включить службу и настроить место для хранения копий.');
-  const blocked = !data?.configured || !!active;
+  const blocked = !data?.configured || progress;
   const reason = !data?.configured ? unavailable : active ? t('Joriy amal tugashini kuting.', 'Дождитесь завершения текущей операции.') : '';
   const title = (Icon: typeof ShieldCheck, label: string) => <h2 className="flex items-center gap-3 text-lg font-semibold text-slate-900"><span className="grid size-9 shrink-0 place-items-center rounded-xl bg-green-50 text-green-800"><Icon size={19} aria-hidden /></span>{label}</h2>;
   const badge = (label: string, good: boolean) => <span className={'inline-flex rounded-full px-3 py-1 text-xs font-semibold ' + (good ? 'bg-green-100 text-green-900' : 'bg-amber-100 text-amber-950')}>{label}</span>;
@@ -149,6 +186,14 @@ export function AdminBackupPage({ language, request }: { language: Language; req
         <ShieldCheck className="size-8 shrink-0 text-green-800" aria-hidden />
         <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{t('Ma’lumotlar himoyasi', 'Защита данных')}</h1>
       </header>
+      <div className={feedback ? "sticky top-2 z-20" : "hidden"} role={failed ? 'alert' : 'status'} aria-atomic="true">
+        {feedback && <div className={'rounded-xl border p-4 text-sm ' + (failed ? 'border-red-200 bg-red-50 text-red-900' : done ? 'border-green-200 bg-green-50 text-green-900' : 'border-sky-200 bg-sky-50 text-sky-900')}>
+          <p className="font-semibold">{feedback}</p>
+          {progress && !done && <progress className="mt-2 block w-full" aria-label={feedback} />}
+          {!notice && shownJob?.archive && <p className="mt-1 break-all">{shownJob.archive}</p>}
+          {!notice && shownJob?.finishedAt && <p className="mt-1">{date(shownJob.finishedAt)}</p>}
+        </div>}
+      </div>
       {refreshFailed && <p className={pane} role="alert">{t('Joriy holatni yuklab bo‘lmadi. Sahifa qayta urinmoqda.', 'Не удалось загрузить текущее состояние. Страница повторяет попытку.')}</p>}
       {!data && !refreshFailed && <p className={pane} role="status">{t('Yuklanmoqda…', 'Загрузка…')}</p>}
       {data && <>
@@ -195,7 +240,9 @@ export function AdminBackupPage({ language, request }: { language: Language; req
             <div><button className={button} onClick={() => setDescending(!descending)}>{descending ? t('Avval yangilari ↓', 'Сначала новые ↓') : t('Avval eskilari ↑', 'Сначала старые ↑')}</button></div>
             <ul className="divide-y divide-slate-200">
               {(descending ? data.archives : [...data.archives].reverse()).map(item => <li key={item.name} className="grid min-w-0 gap-2 py-3 sm:flex sm:items-start sm:justify-between">
-                <div className="min-w-0"><p className="font-semibold">{date(item.modifiedAt)}</p><p className={muted}>{bytes(item.size)} · {item.integrity === 'DONE' ? t('Yuklab olishga tayyor', 'Готова к скачиванию') : status(item.integrity)}</p><details className={muted}><summary className="cursor-pointer">{t('Fayl nomi', 'Имя файла')}</summary><p className="break-all">{item.name}</p></details></div>
+                <div className="min-w-0"><p className="font-semibold">{date(item.modifiedAt)}</p><p className={muted}>{bytes(item.size)} · {item.integrity === 'DONE' ? t('Yuklab olishga tayyor', 'Готова к скачиванию') : status(item.integrity)}</p><details className={muted}><summary className="cursor-pointer">{t('Fayl nomi', 'Имя файла')}</summary><p className="break-all">{item.name}</p></details>{latestChecks.has(item.name) && <p className={muted}>
+  {t('Oxirgi tekshiruv', 'Последняя проверка')} · {date(latestChecks.get(item.name)!.finishedAt)} · {status(latestChecks.get(item.name)!.state)}
+</p>}</div>
                 <div><div className="flex flex-wrap gap-2"><button className={button} disabled={blocked} onClick={() => start('VERIFY', item.name)}>{status('VERIFY')}</button><button className={button} disabled={item.integrity !== 'DONE'} onClick={() => start('DOWNLOAD', item.name)}>{status('DOWNLOAD')}</button></div>
                 {item.integrity !== 'DONE' && <p className={muted + ' mt-1'}>{t('Yuklab olishdan oldin nusxani tekshiring.', 'Перед скачиванием проверьте копию.')}</p>}</div>
               </li>)}
@@ -212,7 +259,7 @@ export function AdminBackupPage({ language, request }: { language: Language; req
 
         <section className={pane + ' grid gap-3'}>
           {title(RotateCcw, t('Ma’lumotlarni tiklash', 'Восстановление данных'))}
-          <p className={muted}>{t('Nusxani tanlang va tiklashga yaroqliligini tekshiring. Tekshiruv do‘kon ma’lumotlarini o‘zgartirmaydi. Haqiqiy tiklashni server administratori bajaradi.', 'Выберите копию и проверьте её пригодность для восстановления. Проверка не меняет данные магазина. Само восстановление выполняет администратор сервера.')}</p>
+          <p className={muted}>{t('Tekshiruv nusxani ochib o‘qish mumkinligini va o‘chirilgan hisoblar himoyasi nazoratini tekshiradi. Shu amalda baza tiklanmaydi. Haqiqiy tiklashni server administratori bajaradi.', 'Проверка подтверждает, что копия читается, и проверяет защиту удалённых аккаунтов. База при этом не восстанавливается. Восстановление выполняет администратор сервера.')}</p>
           <label className="grid max-w-full gap-1 text-sm font-semibold">{t('Tekshiriladigan nusxa', 'Копия для проверки')}<select className={button + ' max-w-full'} value={archive} onChange={event => selectArchive(event.target.value)}><option value="">{t('Nusxani tanlang', 'Выберите копию')}</option>{data.archives.map(item => <option key={item.name} value={item.name}>{date(item.modifiedAt)} · {bytes(item.size)}</option>)}</select></label>
           <div><button className={button} disabled={blocked || !selectedArchive} onClick={() => start('RESTORE_CHECK', archive)}>{status('RESTORE_CHECK')}</button></div>
           {(reason || !selectedArchive) && <p className={muted}>{reason || t('Davom etish uchun nusxani tanlang.', 'Чтобы продолжить, выберите копию.')}</p>}
@@ -250,7 +297,7 @@ export function AdminBackupPage({ language, request }: { language: Language; req
         <form onSubmit={confirm} className={pane + ' grid w-full max-w-md gap-3 text-slate-900'} role="dialog" aria-modal="true" aria-label={status(action.operation)}>
           <h2 className="text-xl font-semibold">{status(action.operation)}</h2>
           <p className={muted}>{t('Davom etish uchun elektron pochtangizga yuborilgan kodni kiriting.', 'Чтобы продолжить, введите код из письма.')}</p>
-          {error && <div role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-900">
+          {notice === "downloading" && <p role="status">{feedback}</p>}{error && <div role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-900">
             <p>{t('Amal bajarilmadi. Kodni qayta so‘rang yoki birozdan keyin urinib ko‘ring.', 'Не удалось выполнить действие. Запросите новый код или попробуйте чуть позже.')}</p>
             <details className="mt-2"><summary className="cursor-pointer font-semibold">{t('Xato tafsilotlari', 'Подробности ошибки')}</summary><p className="break-words">{error}</p></details>
           </div>}

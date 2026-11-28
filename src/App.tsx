@@ -1,3 +1,4 @@
+import { RecoveryMaintenance, useRecoveryMaintenance } from './RecoveryMaintenance';
 import { App as NativeApp } from '@capacitor/app';
 import { useSessionCheck } from './services/useSessionCheck';
 import { useCart, clearPendingCheckoutDraft } from './contexts/CartContext';
@@ -1220,6 +1221,7 @@ function OsonMarketShell({ language, onUpdateLanguage }: OsonMarketShellProps) {
 }
 
 export default function App() {
+  const maintenance = useRecoveryMaintenance();
   const [language, setLanguage] = useState<Language>(() => readStoredLanguage());
   useEffect(() => startPromotionPush(language), [language]);
 
@@ -1232,6 +1234,8 @@ export default function App() {
       // Ignore storage access errors
     }
   }, [language]);
+
+  if (maintenance) return <RecoveryMaintenance language={language} onLanguage={setLanguage} />;
 
   return (
     <BrowserRouter>
