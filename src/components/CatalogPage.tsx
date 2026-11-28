@@ -580,11 +580,16 @@ export function CatalogPage({
       if (frame) return;
       frame = window.requestAnimationFrame(() => {
         frame = 0;
-        const navBottom = categoryNavRef.current?.getBoundingClientRect().bottom ?? 0;
+        const nav = categoryNavRef.current;
+        if (!nav) return;
+        const navHeight = nav.getBoundingClientRect().height;
+        const activationLine = (Number.parseFloat(nav.style.top) || 0) + 20;
         let current = productSections[0]?.id ?? null;
         for (const section of productSections) {
           const element = document.getElementById(`catalog-section-${section.id}`);
-          if (!element || element.getBoundingClientRect().top > navBottom + 20) break;
+          // Remove the navigation's contribution to normal flow before comparing
+          // with the fixed line below the store header.
+          if (!element || element.getBoundingClientRect().top - navHeight > activationLine) break;
           current = section.id;
         }
         const page = document.scrollingElement;
@@ -672,7 +677,7 @@ export function CatalogPage({
         onLogout={onLogout}
       />
 
-      <main className="flex-1 w-full max-w-[1480px] mx-auto px-3 sm:px-6 lg:px-8 py-3 sm:py-5 space-y-3.5 sm:space-y-5">
+      <main className="flex-1 w-full max-w-[1480px] mx-auto px-3 sm:px-6 lg:px-8 py-3 sm:py-5 space-y-3.5 sm:space-y-5 [overflow-anchor:none]">
         {/* Compact Storefront Search & Slim Banner */}
         <section className="bg-white border border-[#e6e4dd] rounded-xl p-3.5 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-3.5 md:gap-6">
           <div className="flex-1 min-w-0 space-y-2.5">
