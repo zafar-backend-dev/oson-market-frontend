@@ -1,3 +1,5 @@
+import { Archive, ArrowLeft, ArrowRight, Check, CircleAlert, ClipboardCheck, Clock3, LoaderCircle, Mail, ShieldCheck, Trash2 } from 'lucide-react';
+import './AccountDeletionFlow.css';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { API_BASE_URL } from '../constants';
@@ -6,6 +8,14 @@ import { clearPendingCheckoutDraft, useCart } from '../contexts/CartContext';
 
 const text = {
   uz: {
+    title: 'Hisobni o‘chirish',
+    progress: 'Tasdiqlash bosqichlari',
+    descriptions: ['Quyidagi email o‘chiriladigan hisobga tegishli ekanini tekshiring.', 'Hisobingiz bilan bog‘liq ma’lumotlarga nima bo‘lishini ko‘rib chiqing.', 'Davom etish uchun oqibatlarni tushunganingizni tasdiqlang.', 'Hisobni o‘chirishdan oldin qaroringizni yana bir bor tekshiring.'],
+    deletedLabel: 'O‘chiriladigan ma’lumotlar', retainedLabel: 'Saqlanishi mumkin bo‘lgan yozuvlar',
+    expiry: 'Tasdiqlash havolasi 15 daqiqa amal qiladi.',
+    sentTitle: 'Pochtangizni tekshiring', pendingTitle: 'O‘chirish so‘rovi qabul qilindi',
+    failedTitle: 'Jarayon vaqtincha to‘xtadi', invalidTitle: 'Havola yaroqsiz',
+    home: 'Do‘konga qaytish', help: 'Yordam',
     stages: ['Hisobni tasdiqlash', 'O‘chirish oqibatlari', 'Yakuniy rozilik', 'Hisobni o‘chirish'],
     send: 'Tasdiqlash havolasini yuborish',
     sent: 'Agar email faol hisobga bog‘langan bo‘lsa, tasdiqlash havolasi yuboriladi. Spam papkasini ham tekshiring.',
@@ -27,6 +37,14 @@ const text = {
     failed: 'O‘chirish vaqtincha to‘xtadi. Tizim avtomatik qayta urinadi.', done: 'Hisob o‘chirildi.',
   },
   ru: {
+    title: 'Удаление аккаунта',
+    progress: 'Этапы подтверждения',
+    descriptions: ['Убедитесь, что адрес ниже относится к аккаунту, который вы хотите удалить.', 'Узнайте, что произойдёт с данными вашего аккаунта.', 'Подтвердите, что понимаете последствия удаления.', 'Проверьте своё решение перед окончательным удалением аккаунта.'],
+    deletedLabel: 'Данные, которые будут удалены', retainedLabel: 'Записи, которые могут сохраниться',
+    expiry: 'Ссылка для подтверждения действует 15 минут.',
+    sentTitle: 'Проверьте почту', pendingTitle: 'Запрос на удаление принят',
+    failedTitle: 'Удаление временно приостановлено', invalidTitle: 'Ссылка недействительна',
+    home: 'Вернуться в магазин', help: 'Помощь',
     stages: ['Подтверждение аккаунта', 'Последствия удаления', 'Окончательное согласие', 'Удаление аккаунта'],
     send: 'Отправить ссылку для подтверждения',
     sent: 'Если с этим адресом связан активный аккаунт, мы отправим ссылку. Проверьте также папку «Спам».',
@@ -50,6 +68,7 @@ const text = {
 };
 
 type Request = (method: 'POST', path: string, body?: string, signal?: AbortSignal) => Promise<Response>;
+const stageIcons = [ShieldCheck, Archive, ClipboardCheck, Trash2];
 const reasonValues = ['privacy', 'unused', 'other'];
 
 export function AccountDeletionFlow({ language, request, eligible, accountId, onAccountDeleted }: {
@@ -156,56 +175,97 @@ export function AccountDeletionFlow({ language, request, eligible, accountId, on
     setError(undefined);
   }
 
-  const primary = 'rounded-lg bg-green-700 px-4 py-3 font-semibold text-white disabled:opacity-60';
-  return <section lang={linkLanguage ?? language} className="mt-6 space-y-4 border-t border-slate-200 pt-5">
-    {error && <p role="alert" className="text-red-700">{t[error]}</p>}
-    {receipt ? <form onSubmit={submit} className="space-y-3">
-      <p role="status">{status === 'COMPLETED' ? t.done : status === 'FAILED' ? t.failed : t.pending}</p>
-      {status !== 'COMPLETED' && <button className={primary} disabled={busy}>{busy ? t.wait : t.status}</button>}
-    </form> : !token ? sent ? <>
-      <p role="status">{t.sent}</p>
-      <button type="button" className="underline" onClick={requestAgain}>{t.again}</button>
-    </> : <form onSubmit={submit} className="space-y-3">
-      <p>{t.intro}</p>
-      {!eligible && <label className="block">Email
-        <input className="mt-1 block w-full rounded-lg border border-slate-300 p-2" value={email}
-          onChange={event => setEmail(event.target.value)} required type="email" autoComplete="email" maxLength={255} />
-      </label>}
-      <button className={primary} disabled={busy}>{busy ? t.wait : t.send}</button>
-    </form> : error === 'invalid' || (!maskedEmail && error) ?
-      <button type="button" className="underline" onClick={requestAgain}>{t.again}</button>
-      : !maskedEmail ? <p role="status">{t.checking}</p>
-      : <form onSubmit={submit} className="space-y-4">
-        <p className="text-sm font-medium text-green-800">{t.step} {step + 1}/4</p>
-        <h2 className="text-xl font-semibold" aria-live="polite">{t.stages[step]}</h2>
-        {step === 0 && <p dir="ltr">{maskedEmail}</p>}
+  const Icon = stageIcons[step];
+  const showSteps = !!token && !!maskedEmail && error !== 'invalid' && !receipt;
+  return <section className="deletion-card" lang={linkLanguage ?? language} aria-label={t.title}>
+    {showSteps && <ol className="deletion-progress" aria-label={t.progress}>
+      {t.stages.map((label, index) => <li key={label} aria-current={index === step ? 'step' : undefined}
+        data-state={index === step ? 'current' : index < step ? 'done' : 'next'}>
+        <span className="deletion-number">{index + 1}</span>
+        <span>{label}</span>
+      </li>)}
+    </ol>}
+    {error === 'error' && <p className="deletion-notice" role="alert"><CircleAlert size={18} aria-hidden="true" />{t.error}</p>}
+    {receipt ? <form onSubmit={submit} className="deletion-form">
+      <div className="deletion-content deletion-state" key={status} role="status">
+        <span className="deletion-icon" data-tone={status === 'FAILED' ? 'warning' : 'green'}>
+          {status === 'COMPLETED' ? <Check /> : status === 'FAILED' ? <CircleAlert /> : <Clock3 />}
+        </span>
+        <h1>{status === 'COMPLETED' ? t.done : status === 'FAILED' ? t.failedTitle : t.pendingTitle}</h1>
+        {status !== 'COMPLETED' && <p>{status === 'FAILED' ? t.failed : t.pending}</p>}
+      </div>
+      <div className="deletion-actions">
+        {status !== 'COMPLETED' && <button className="deletion-button" disabled={busy}>{busy ? t.wait : t.status}</button>}
+        {status === 'COMPLETED' && <Link className="deletion-button" to="/">{t.home}<ArrowRight size={18} aria-hidden="true" /></Link>}
+      </div>
+    </form> : !token ? sent ? <div className="deletion-form">
+      <div className="deletion-content deletion-state" role="status">
+        <span className="deletion-icon"><Mail /></span>
+        <h1>{t.sentTitle}</h1>
+        <p>{t.sent}</p><p>{t.expiry}</p>
+      </div>
+      <div className="deletion-actions"><button type="button" className="deletion-button deletion-secondary" onClick={requestAgain}>{t.again}</button></div>
+    </div> : <form onSubmit={submit} className="deletion-form">
+      <div className="deletion-content">
+        <span className="deletion-icon"><Mail /></span>
+        <h1>{t.title}</h1>
+        <p>{t.intro} {t.expiry}</p>
+        {!eligible && <label className="deletion-field">{language === 'ru' ? 'Электронная почта' : 'Elektron pochta'}
+          <input value={email} onChange={event => setEmail(event.target.value)} required type="email"
+            autoComplete="email" maxLength={255} placeholder="name@example.com" />
+        </label>}
+      </div>
+      <div className="deletion-actions"><button className="deletion-button" disabled={busy}>
+        {busy ? t.wait : t.send}<ArrowRight size={18} aria-hidden="true" />
+      </button></div>
+    </form> : error === 'invalid' || (!maskedEmail && error) ? <div className="deletion-form">
+      <div className="deletion-content deletion-state" role="alert">
+        <span className="deletion-icon" data-tone="warning"><CircleAlert /></span>
+        <h1>{error === 'invalid' ? t.invalidTitle : t.failedTitle}</h1>
+        {error === 'invalid' && <p>{t.invalid}</p>}
+      </div>
+      <div className="deletion-actions"><button type="button" className="deletion-button" onClick={requestAgain}>{t.again}</button></div>
+    </div> : !maskedEmail ? <div className="deletion-content deletion-state" role="status">
+      <span className="deletion-icon"><LoaderCircle className="deletion-spinner" /></span><h1>{t.checking}</h1>
+    </div> : <form onSubmit={submit} className="deletion-form">
+      <div className="deletion-content" key={step}>
+        <span className="deletion-icon" data-tone={step === 3 ? 'warning' : 'green'}><Icon /></span>
+        <div className="deletion-heading" aria-live="polite">
+          <p className="deletion-step-label">{t.step} {step + 1}/4</p>
+          <h1>{t.stages[step]}</h1>
+          <p>{t.descriptions[step]}</p>
+        </div>
+        {step === 0 && <div className="deletion-panel deletion-email" dir="ltr"><Mail size={19} aria-hidden="true" />{maskedEmail}</div>}
         {step === 1 && <>
-          <p>{t.consequence}</p>
-          <p>{t.retention}</p>
-          <Link to="/privacy-policy" target="_blank" rel="noopener noreferrer" className="underline">{t.privacy}</Link>
+          <div className="deletion-panel"><strong>{t.deletedLabel}</strong><p>{t.consequence}</p></div>
+          <div className="deletion-panel"><strong>{t.retainedLabel}</strong><p>{t.retention}</p></div>
         </>}
         {step === 2 && <>
-          <label className="flex items-start gap-2">
-            <input className="mt-1" type="checkbox" checked={confirmed} onChange={e => setConfirmed(e.target.checked)} />
-            {t.agreement}
+          <label className="deletion-panel deletion-consent">
+            <input type="checkbox" checked={confirmed} onChange={e => setConfirmed(e.target.checked)} />{t.agreement}
           </label>
-          <label className="block">{t.reason}
-            <select className="mt-1 block w-full rounded-lg border border-slate-300 p-2" value={reason}
-              onChange={e => setReason(e.target.value)}>
+          <label className="deletion-field">{t.reason}
+            <select value={reason} onChange={e => setReason(e.target.value)}>
               <option value="">{t.noReason}</option>
               {reasonValues.map((value, index) => <option key={value} value={value}>{t.reasons[index]}</option>)}
             </select>
           </label>
         </>}
-        {step === 3 && <p className="rounded-lg bg-red-50 p-4 text-red-900">{t.final}</p>}
-        <div className="flex flex-wrap items-center gap-3">
-          {step > 0 && <button type="button" disabled={busy} className="rounded-lg border px-4 py-3"
-            onClick={() => setStep(step - 1)}>{t.back}</button>}
-          {step < 3 ? <button type="button" className={primary} disabled={step === 2 && !confirmed}
-            onClick={() => setStep(step + 1)}>{t.next}</button>
-            : <button type="submit" className="rounded-lg bg-red-700 px-4 py-3 font-semibold text-white disabled:opacity-60"
-              disabled={busy || !confirmed}>{busy ? t.wait : t.remove}</button>}
-        </div>
-      </form>}
+        {step === 3 && <div className="deletion-panel deletion-danger"><CircleAlert size={20} aria-hidden="true" /><p>{t.final}</p></div>}
+      </div>
+      <div className="deletion-actions">
+        {step > 0 && <button type="button" disabled={busy} className="deletion-button deletion-secondary"
+          onClick={() => setStep(step - 1)}><ArrowLeft size={17} aria-hidden="true" />{t.back}</button>}
+        {step < 3 ? <button type="button" className="deletion-button" disabled={step === 2 && !confirmed}
+          onClick={() => setStep(step + 1)}>{t.next}<ArrowRight size={18} aria-hidden="true" /></button>
+          : <button type="submit" className="deletion-button deletion-destructive" disabled={busy || !confirmed}>
+            {busy ? t.wait : t.remove}<Trash2 size={18} aria-hidden="true" />
+          </button>}
+      </div>
+    </form>}
+    <footer className="deletion-footer">
+      <Link to="/privacy-policy">{t.privacy}</Link>
+      <a href="mailto:ziyatovzafar98@gmail.com"><Mail size={15} aria-hidden="true" />{t.help}</a>
+    </footer>
   </section>;
 }

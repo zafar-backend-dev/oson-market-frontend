@@ -1,0 +1,108 @@
+.deletion-page {
+  min-height: 100dvh;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 18px;
+  padding: max(22px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom));
+  background: radial-gradient(ellipse at 50% 0, #eee7fa, transparent 55%), #f8f6fb;
+  color: #14291f;
+}
+.deletion-brand { display: inline-flex; align-items: center; justify-content: center; min-height: 37px; }
+.deletion-card {
+  width: min(100%, 640px);
+  border: 1px solid #dbe7df;
+  border-radius: 24px;
+  background: #fff;
+  box-shadow: 0 18px 60px #244c3020;
+  overflow: clip;
+}
+.deletion-progress {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  list-style: none;
+  margin: 0;
+  padding: 20px 10px;
+  background: #f8fbf8;
+  border-bottom: 1px solid #e4ede6;
+}
+.deletion-progress li {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 7px;
+  text-align: center;
+  color: #52675b;
+  font-size: 11px;
+  line-height: 1.25;
+  padding-inline: 3px;
+}
+.deletion-progress li::after {
+  content: '';
+  position: absolute;
+  left: calc(50% + 20px);
+  width: calc(100% - 40px);
+  top: 15px;
+  height: 1px;
+  background: #cddfd2;
+}
+.deletion-progress li:last-child::after { display: none; }
+.deletion-number {
+  display: grid;
+  place-items: center;
+  width: 31px;
+  height: 31px;
+  border: 1px solid #d2e1d6;
+  background: white;
+  border-radius: 50%;
+  font-weight: 700;
+}
+.deletion-progress [data-state="done"] .deletion-number { background: #f0e7fa; color: #5d228e; }
+.deletion-progress [data-state="current"] { color: #5d228e; font-weight: 700; }
+.deletion-progress [data-state="current"] .deletion-number { background: #5d228e; color: white; border-color: #5d228e; }
+.deletion-content { display: grid; gap: 12px; padding: 24px clamp(17px, 5vw, 36px) 15px; animation: deletion-enter 200ms ease-out both; }
+.deletion-heading { display: grid; gap: 6px; }
+.deletion-content h1 { margin: 0; font-size: clamp(23px, 4vw, 34px); font-weight: 750; line-height: 1.13; letter-spacing: -.035em; }
+.deletion-content p { margin: 0; color: #40574a; font-size: 14px; line-height: 1.5; }
+.deletion-heading .deletion-step-label { color: #5d228e; font-size: 12px; font-weight: 700; }
+.deletion-icon { display: inline-grid; place-items: center; width: 47px; height: 47px; border-radius: 14px; color: #5d228e; background: #f0e7fa; }
+.deletion-icon[data-tone="warning"] { color: #a12429; background: #fcebea; }
+.deletion-icon svg { width: 23px; height: 23px; }
+.deletion-spinner { animation: deletion-spin 900ms linear infinite; }
+.deletion-panel { padding: 10px 13px; background: #f7faf7; border: 1px solid #e2ebe4; border-radius: 12px; font-size: 14px; }
+.deletion-panel strong { display: block; margin-bottom: 3px; }
+.deletion-email { display: flex; gap: 9px; align-items: center; overflow-wrap: anywhere; font-weight: 650; }
+.deletion-email svg, .deletion-danger svg, .deletion-notice svg { flex: none; }
+.deletion-consent, .deletion-danger, .deletion-notice { display: flex; align-items: flex-start; gap: 10px; }
+.deletion-consent { cursor: pointer; }
+.deletion-consent input { flex: none; width: 18px; height: 18px; margin-top: 2px; accent-color: #5d228e; }
+.deletion-danger, .deletion-notice { color: #8d2227; background: #fff3f2; border-color: #f2d6d5; }
+.deletion-danger p { color: inherit; }
+.deletion-notice { margin: 12px 16px 0; padding: 10px 12px; border: 1px solid #f2d6d5; border-radius: 12px; }
+.deletion-field { display: grid; gap: 5px; font-weight: 650; font-size: 14px; }
+.deletion-field input, .deletion-field select { width: 100%; min-height: 44px; padding: 8px 10px; border: 1px solid #ccdcd0; border-radius: 10px; background: white; font: inherit; }
+.deletion-actions { display: flex; gap: 8px; flex-wrap: wrap; padding: 4px clamp(17px, 5vw, 36px) 19px; }
+.deletion-button { display: inline-flex; justify-content: center; align-items: center; gap: 8px; min-height: 44px; padding: 9px 14px; border: 1px solid transparent; border-radius: 11px; background: #5d228e; color: white; font-weight: 700; font-size: 14px; text-align: center; cursor: pointer; }
+.deletion-button:hover { filter: brightness(.93); }
+.deletion-button:disabled { opacity: .54; cursor: default; }
+.deletion-secondary { background: white; color: #17452e; border-color: #d4e1d6; }
+.deletion-destructive { background: #b4232d; }
+.deletion-footer { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 12px clamp(17px, 5vw, 36px); background: #f8fbf8; border-top: 1px solid #e4ede6; }
+.deletion-footer a, .deletion-link { display: inline-flex; align-items: center; gap: 5px; color: #5d228e; text-decoration: underline; text-underline-offset: 3px; font-size: 13px; }
+.deletion-card :focus-visible { outline: 2px solid #7938aa; outline-offset: 3px; }
+.deletion-state { justify-items: center; text-align: center; padding-block: 32px 18px; }
+.deletion-form:has(.deletion-state) .deletion-actions { justify-content: center; }
+@media (max-width: 480px) {
+  .deletion-page { gap: 12px; }
+  .deletion-card { border-radius: 17px; }
+  .deletion-progress { padding-block: 13px; }
+  .deletion-content { padding-top: 18px; }
+  .deletion-actions { position: sticky; bottom: 0; z-index: 1; background: white; }
+  .deletion-actions > :last-child { flex: 1; }
+}
+@keyframes deletion-enter { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes deletion-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .deletion-content, .deletion-spinner { animation: none; }
+}

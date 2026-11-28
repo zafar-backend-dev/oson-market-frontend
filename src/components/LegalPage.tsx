@@ -1,3 +1,4 @@
+import { SiteLogo } from './SiteLogo';
 import { AccountDeletionFlow } from './AccountDeletionFlow';
 import { LegalMarkdown } from './LegalMarkdown';
 import { API_BASE_URL } from '../constants';
@@ -49,7 +50,7 @@ export function LegalPage({ kind, language, request, eligible, accountId, onAcco
 
   const [revision, setRevision] = useState<{ version: string; publishedAt: string; contentUz: string; contentRu: string } | null>();
   useEffect(() => {
-    if (kind === 'about' || kind === 'contact') return;
+    if (kind === 'about' || kind === 'contact' || kind === 'delete') return;
     const controller = new AbortController();
     void fetch(API_BASE_URL + '/api/site/legal/' + kind, { signal: controller.signal, cache: 'no-store' })
       .then(async response => {
@@ -61,18 +62,24 @@ export function LegalPage({ kind, language, request, eligible, accountId, onAcco
     return () => controller.abort();
   }, [kind]);
 
+  if (kind === 'delete') {
+    return <main className="deletion-page">
+      <Link className="deletion-brand" to="/" aria-label="Oson Market"><SiteLogo language={language} /></Link>
+      <AccountDeletionFlow language={language} request={request} eligible={eligible}
+        accountId={accountId} onAccountDeleted={onAccountDeleted} />
+    </main>;
+  }
+
   return <main className="mx-auto w-full max-w-3xl px-4 py-8 sm:py-12">
     <article className="rounded-2xl border border-slate-200 p-5 sm:p-8">
       <h1 className="mb-6 text-2xl font-bold sm:text-3xl">{titles[kind]}</h1>
-      {(kind === 'privacy' || kind === 'terms' || kind === 'delete') && (revision ? <>
+      {(kind === 'privacy' || kind === 'terms') && (revision ? <>
         <p className="mb-4 text-sm">{revision.version} · {new Date(revision.publishedAt).toLocaleDateString(language)}</p>
         <LegalMarkdown text={ru ? revision.contentRu : revision.contentUz} />
       </> : <p role="status">{revision === undefined ? (ru ? 'Загрузка…' : 'Yuklanmoqda…')
         : (ru ? 'Документ пока недоступен.' : 'Hujjat hozircha mavjud emas.')}</p>)}
       {kind === 'about' && <p>Oson Market</p>}
       {kind === 'contact' && <div className="grid gap-3"><a className="underline" href="mailto:ziyatovzafar98@gmail.com">ziyatovzafar98@gmail.com</a><a className="underline" href="tel:+905427325572">+90 542 732 55 72</a><Link className="underline" to="/chat">{ru ? 'Чат с поддержкой Oson Market' : 'Oson Market yordam xizmati bilan chat'}</Link></div>}
-      {kind === 'delete' && <AccountDeletionFlow language={language} request={request} eligible={eligible}
-        accountId={accountId} onAccountDeleted={onAccountDeleted} />}
     </article>
   </main>;
 }

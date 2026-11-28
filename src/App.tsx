@@ -635,7 +635,7 @@ function OsonMarketShell({ language, onUpdateLanguage }: OsonMarketShellProps) {
     fetchWithSessionRefresh(path, { method, body, signal, language, accessToken: session?.accessToken, credentials: 'omit', headers: body ? { 'Content-Type': 'application/json' } : undefined }), [language, session?.accessToken]);
   const isAuthenticated = Boolean(session && profile);
   const showBottomNav = Capacitor.isNativePlatform() && profile?.role !== 'ADMIN'
-    && !location.pathname.startsWith('/auth/');
+    && !location.pathname.startsWith('/auth/') && location.pathname !== '/delete-account';
 
   return (
     <ProductSocialCacheProvider
@@ -654,7 +654,9 @@ function OsonMarketShell({ language, onUpdateLanguage }: OsonMarketShellProps) {
         <Routes>
         <Route path="/privacy-policy" element={<><StoreHeader language={language} profile={profile} profileComplete={profile ? isProfileComplete(profile) : false} onLanguageChange={handleLanguageChange} onLogout={handleLogout} /><LegalPage kind="privacy" language={language} request={requestAndroidRelease} eligible={profile?.role === 'USER'} /></>} />
         <Route path="/terms" element={<><StoreHeader language={language} profile={profile} profileComplete={profile ? isProfileComplete(profile) : false} onLanguageChange={handleLanguageChange} onLogout={handleLogout} /><LegalPage kind="terms" language={language} request={requestAndroidRelease} eligible={profile?.role === 'USER'} /></>} />
-        <Route path="/delete-account" element={<><StoreHeader language={language} profile={profile} profileComplete={profile ? isProfileComplete(profile) : false} onLanguageChange={handleLanguageChange} onLogout={handleLogout} /><LegalPage kind="delete" language={language} request={requestAndroidRelease} eligible={profile?.role === 'USER'} accountId={profile?.id} onAccountDeleted={clearDeletedAccountSession} /></>} />
+        <Route path="/delete-account" element={<LegalPage kind="delete" language={language}
+          request={requestAndroidRelease} eligible={profile?.role === 'USER'} accountId={profile?.id}
+          onAccountDeleted={clearDeletedAccountSession} />} />
         <Route path="/contact" element={<><StoreHeader language={language} profile={profile} profileComplete={profile ? isProfileComplete(profile) : false} onLanguageChange={handleLanguageChange} onLogout={handleLogout} /><LegalPage kind="contact" language={language} request={requestAndroidRelease} eligible={profile?.role === 'USER'} /></>} />
       {!Capacitor.isNativePlatform() && <Route path="/chat" element={<><StoreHeader language={language} profile={profile} profileComplete={profile ? isProfileComplete(profile) : false} onLanguageChange={handleLanguageChange} onLogout={handleLogout} /><AppDownloadPage key="chat" language={language} apkUrl={ANDROID_APK_URL} chat /></>} />}
       <Route path="/download" element={<><StoreHeader language={language} profile={profile} profileComplete={profile ? isProfileComplete(profile) : false} onLanguageChange={handleLanguageChange} onLogout={handleLogout} /><AppDownloadPage key="download" language={language} apkUrl={ANDROID_APK_URL} /></>} />
