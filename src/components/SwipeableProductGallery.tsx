@@ -12,6 +12,12 @@ import { ChevronLeft, ChevronRight, Image as ImageIcon } from 'lucide-react';
 import { resolveCatalogMediaUrl } from '../services/catalogApi';
 import type { CatalogProductImage } from '../types/catalog';
 
+export function productImageUrl(path: string | null | undefined, size: 'card' | 'detail' | 'detail-large') {
+  const url = resolveCatalogMediaUrl(path);
+  if (!url || !/\/api\/catalog\/products\/[^/]+\/images\/[^/?#]+$/.test(url)) return url;
+  return url + '?size=' + size;
+}
+
 interface SwipeableProductGalleryProps {
   images: CatalogProductImage[];
   alt: string;
@@ -35,31 +41,46 @@ function SlideImage({
   emptyLabel,
   imgClassName,
   preload = false,
+  card = false,
+  priority = false,
 }: {
   url: string | null | undefined;
   alt: string;
   emptyLabel?: string;
   imgClassName: string;
   preload?: boolean;
+  card?: boolean;
+  priority?: boolean;
 }) {
-  const resolvedUrl = resolveCatalogMediaUrl(url);
+  const resolvedUrl = productImageUrl(url, card ? 'card' : 'detail');
   const [failed, setFailed] = useState(false);
+  const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
     setFailed(false);
+    setLoaded(false);
   }, [resolvedUrl]);
 
   if (resolvedUrl && !failed) {
     return (
+      <div className="relative h-full w-full">
+        {!loaded && <div aria-hidden="true" className="absolute inset-0 animate-pulse bg-slate-100 motion-reduce:animate-none" />}
       <img
         src={resolvedUrl}
+        srcSet={!card && productImageUrl(url, 'detail-large') !== resolvedUrl
+          ? resolvedUrl + ' 960w, ' + productImageUrl(url, 'detail-large') + ' 1440w' : undefined}
+        sizes="(max-width: 767px) 100vw, 50vw"
+        decoding="async"
+        fetchPriority={priority ? 'high' : 'low'}
+        onLoad={() => setLoaded(true)}
         alt={alt}
         referrerPolicy="no-referrer"
         loading={preload ? "eager" : "lazy"}
         draggable={false}
         onError={() => setFailed(true)}
-        className={`${imgClassName} select-none`}
+        className={`relative ${imgClassName} select-none`}
       />
+      </div>
     );
   }
 
@@ -95,7 +116,8 @@ export function SwipeableProductGallery({
   const [internalIndex, setInternalIndex] = useState(0);
   const [dragOffsetPx, setDragOffsetPx] = useState(0);
   const [isDragging, setIsDragging] = useState(false);
-  const [preload, setPreload] = useState(false);
+  const [visible, setVisible] = useState(false);
+  const [previousIndex, setPreviousIndex] = useState<number>();
 
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const gestureRef = useRef<{
@@ -139,31 +161,33 @@ export function SwipeableProductGallery({
     (nextIdx: number) => {
       if (safeImages.length === 0) return;
       const wrapped = ((nextIdx % safeImages.length) + safeImages.length) % safeImages.length;
+      setPreviousIndex(activeIndex);
       setInternalIndex(wrapped);
       const targetImage = safeImages[wrapped];
       if (targetImage && onSelectImageId) {
         onSelectImageId(targetImage.id);
       }
     },
-    [onSelectImageId, safeImages],
+    [activeIndex, onSelectImageId, safeImages],
   );
 
   useEffect(() => {
     const viewport = viewportRef.current;
-    if (!autoAdvanceMs || !hasMultiple || !viewport) return;
+    if (!viewport) return;
 
     let timer: number | undefined;
     const observer = new IntersectionObserver(([entry]) => {
       window.clearInterval(timer);
-      if (!entry?.isIntersecting) return;
-      setPreload(true);
+      setVisible(Boolean(entry?.isIntersecting));
+      if (!entry?.isIntersecting || !autoAdvanceMs || !hasMultiple) return;
       timer = window.setInterval(() => {
         if (!document.hidden && gestureRef.current.pointerId === null) {
-          setInternalIndex(current => {
-            const next = (current + 1) % safeImages.length;
-            const image = viewport.querySelectorAll('[data-gallery-slide]')[next]?.querySelector('img');
-            return image?.complete && image.naturalWidth > 0 ? next : current;
-          });
+          const next = (activeIndex + 1) % safeImages.length;
+          const image = viewport.querySelectorAll('[data-gallery-slide]')[next]?.querySelector('img');
+          if (image?.complete && image.naturalWidth > 0) {
+            setPreviousIndex(activeIndex);
+            setInternalIndex(next);
+          }
         }
       }, autoAdvanceMs);
     });
@@ -173,7 +197,7 @@ export function SwipeableProductGallery({
       observer.disconnect();
       window.clearInterval(timer);
     };
-  }, [autoAdvanceMs, hasMultiple, safeImages.length]);
+  }, [activeIndex, autoAdvanceMs, hasMultiple, safeImages.length]);
 
   const resetGesture = useCallback(() => {
     gestureRef.current.pointerId = null;
@@ -315,8 +339,11 @@ export function SwipeableProductGallery({
         <SlideImage url={null} alt={alt} emptyLabel={emptyLabel} imgClassName={imgClassName} />
       ) : safeImages.length === 1 ? (
         <SlideImage
+          card={Boolean(autoAdvanceMs)}
+          priority={visible}
+          preload={visible}
           url={safeImages[0].imageUrl}
-          alt={alt}
+        alt={alt}
           emptyLabel={emptyLabel}
           imgClassName={imgClassName}
         />
@@ -331,13 +358,17 @@ export function SwipeableProductGallery({
           >
             {safeImages.map((img, idx) => (
               <div key={img.id || idx} data-gallery-slide className="w-full h-full shrink-0">
-                <SlideImage
-                  preload={preload}
+                {(idx === activeIndex || idx === previousIndex ||
+                  (visible && idx === (activeIndex + 1) % safeImages.length) ||
+                  (isDragging && idx === activeIndex - 1)) && <SlideImage
+                  card={Boolean(autoAdvanceMs)}
+                  priority={visible && idx === activeIndex}
+                  preload={visible}
                   url={img.imageUrl}
-                  alt={alt}
+        alt={alt}
                   emptyLabel={emptyLabel}
                   imgClassName={imgClassName}
-                />
+                />}
               </div>
             ))}
           </div>

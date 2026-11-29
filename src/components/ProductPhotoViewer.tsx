@@ -1,3 +1,4 @@
+import { productImageUrl } from './SwipeableProductGallery';
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { ChevronLeft, ChevronRight, Minus, Plus, X } from 'lucide-react';
 import { resolveCatalogMediaUrl } from '../services/catalogApi';
@@ -176,7 +177,7 @@ export function ProductPhotoViewer({ images, initialIndex, title, language, onCl
         {images.map((item, i) => <button key={item.id} ref={i === index ? activeThumbnail : undefined}
           type="button" aria-current={i === index ? 'true' : undefined}
           aria-label={`${ru ? 'Фото' : 'Rasm'} ${i + 1}`} onClick={() => select(i)}>
-          <img src={resolveCatalogMediaUrl(item.imageUrl) ?? undefined} alt="" loading="lazy" />
+          <img src={productImageUrl(item.imageUrl, 'card') ?? undefined} alt="" loading="lazy" />
         </button>)}
       </div>
     </footer>

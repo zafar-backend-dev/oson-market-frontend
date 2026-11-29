@@ -45,7 +45,7 @@ import { ProductCommentsSection, ProductLikeButton } from './ProductSocialSectio
 import { PublicCatalogImage } from './PublicCatalogImage';
 import { SiteFooter } from './SiteFooter';
 import { StoreHeader } from './StoreHeader';
-import { SwipeableProductGallery } from './SwipeableProductGallery';
+import { SwipeableProductGallery, productImageUrl } from './SwipeableProductGallery';
 import { VariantPriceDisplay } from './VariantPriceDisplay';
 
 function subscribePhotoBack(close: () => void) {

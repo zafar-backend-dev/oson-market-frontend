@@ -201,7 +201,7 @@ function CatalogProductCard({
   return (
     <article
       ref={cardRef}
-      className="group bg-white border border-[#e6e4dd] hover:border-[#86efac] rounded-xl overflow-hidden flex flex-col transition-all duration-200 hover:shadow-sm"
+      className="group isolate bg-white border border-[#e6e4dd] hover:border-[#86efac] rounded-xl overflow-hidden flex flex-col transition-all duration-200 hover:shadow-sm"
     >
       {/* Product Cover Image: aspect-[4/3], object-contain so nothing is cropped */}
       <div className="relative bg-white border-b border-[#f2f0ea]">
