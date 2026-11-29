@@ -48,6 +48,7 @@ import { AdminSiteAboutPage } from './components/AdminSiteAboutPage';
 import { AdminSiteLogoPage } from './components/AdminSiteLogoPage';
 import { AdminStatisticsPage } from './components/AdminStatisticsPage';
 import { AdminTelegramRecipientsPage } from './components/AdminTelegramRecipientsPage';
+import { AdminSystemMessageForm } from './components/AdminSystemMessageForm';
 import { AdminModerationPage } from './components/AdminModerationPage';
 import { AdminUsersPage } from './components/AdminUsersPage';
 import { AuthPortal } from './components/AuthPortal';
@@ -879,6 +880,7 @@ function OsonMarketShell({ language, onUpdateLanguage }: OsonMarketShellProps) {
           <Route path="/admin/backups" element={profile.role === 'ADMIN' ? <><StoreHeader language={language} profile={profile} profileComplete={isProfileComplete(profile)} onLanguageChange={handleLanguageChange} onLogout={handleLogout} /><AdminBackupPage language={language} request={requestAndroidRelease} /></> : <Navigate to="/" replace />} />
           <Route path="/admin/legal" element={profile.role === 'ADMIN' ? <><StoreHeader language={language} profile={profile} profileComplete={isProfileComplete(profile)} onLanguageChange={handleLanguageChange} onLogout={handleLogout} /><AdminLegalPage language={language} request={requestAndroidRelease} /></> : <Navigate to="/" replace />} />
           <Route path="/admin/moderation" element={!Capacitor.isNativePlatform() && profile.role === 'ADMIN' ? <><StoreHeader language={language} profile={profile} profileComplete={isProfileComplete(profile)} onLanguageChange={handleLanguageChange} onLogout={handleLogout} /><AdminModerationPage language={language} /></> : <Navigate to="/" replace />} />
+          <Route path="/admin/system-messages" element={!Capacitor.isNativePlatform() && profile.role === 'ADMIN' ? <><StoreHeader language={language} profile={profile} profileComplete={isProfileComplete(profile)} onLanguageChange={handleLanguageChange} onLogout={handleLogout} /><AdminSystemMessageForm language={language} /></> : <Navigate to="/" replace />} />
           <Route path="/admin/deleted-accounts" element={!Capacitor.isNativePlatform() && profile.role === 'ADMIN' ? <><StoreHeader language={language} profile={profile} profileComplete={isProfileComplete(profile)} onLanguageChange={handleLanguageChange} onLogout={handleLogout} /><AdminDeletedAccountsPage language={language} request={requestAndroidRelease} /></> : <Navigate to="/" replace />} />
           <Route path="/admin/android-release" element={profile.role === 'ADMIN' ? <>
             <StoreHeader language={language} profile={profile} profileComplete={isProfileComplete(profile)} onLanguageChange={handleLanguageChange} onLogout={handleLogout} />

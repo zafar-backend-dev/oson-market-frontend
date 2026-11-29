@@ -609,6 +609,12 @@ export function StoreHeader({
           label: (language === 'ru' ? 'Жалобы' : 'Shikoyatlar') + (newReports === undefined ? '' : ' (' + newReports + ')'),
           icon: <ShieldCheck className="w-4 h-4 shrink-0" />,
           active: cleanPath === '/admin/moderation',
+        }, {
+          key: 'admin-system-messages',
+          path: '/admin/system-messages',
+          label: language === 'ru' ? 'Системные сообщения' : 'Tizim xabarlari',
+          icon: <Bell className="w-4 h-4 shrink-0" />,
+          active: cleanPath === '/admin/system-messages',
         }] : []),
         {
           key: 'admin-telegram-recipients',

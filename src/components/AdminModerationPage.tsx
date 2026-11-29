@@ -5,7 +5,6 @@ import type { CommentReportReason } from '../services/catalogSocialApi';
 import { adminUserApi } from '../services/adminUserApi';
 import { sessionManager } from '../services/sessionManager';
 import { moderationChanged, moderationRequest } from '../services/adminModerationApi';
-import { AdminSystemMessageForm } from './AdminSystemMessageForm';
 import { reasons } from './CommentReportDialog';
 import { formatOrderDateTime } from '../utils/orderStatus';
 
@@ -35,6 +34,12 @@ const copy = {
 };
 const kinds = ['COMMENT', 'USER'] as const;
 const statuses = ['NEW', 'IN_REVIEW', 'RESOLVED', 'REJECTED'] as const;
+const statusStyle = {
+  NEW: 'bg-sky-50 text-sky-800',
+  IN_REVIEW: 'bg-amber-50 text-amber-900',
+  RESOLVED: 'bg-emerald-50 text-emerald-900',
+  REJECTED: 'bg-rose-50 text-rose-800',
+};
 type Kind = typeof kinds[number];
 type Status = typeof statuses[number];
 type Report = {
@@ -47,6 +52,7 @@ type ReportPage = { rows: Report[]; total: number };
 
 export function AdminModerationPage({ language }: { language: Language }) {
   const t = copy[language];
+  const [counts, setCounts] = useState<Partial<Record<Status, number>>>({});
   const [query, setQuery] = useState('');
   const [filters, setFilters] = useState({ q: '', kind: '', status: '', page: 1 });
   const [result, setResult] = useState<ReportPage>();
@@ -89,6 +95,14 @@ export function AdminModerationPage({ language }: { language: Language }) {
     return () => controller.abort();
   }, [filters, language, revision]);
 
+  useEffect(() => {
+    const controller = new AbortController();
+    void moderationRequest<Record<Status, number>>(language, '/counts', { signal: controller.signal })
+      .then(data => { if (!controller.signal.aborted) setCounts(data); })
+      .catch(() => { if (!controller.signal.aborted) setCounts({}); });
+    return () => controller.abort();
+  }, [language, revision]);
+
   const final = decision === 'RESOLVED' || decision === 'REJECTED';
   const removeLabel = language === 'ru' ? 'Удалить комментарий' : 'Izohni o‘chirish';
   const reasonRuLabel = t.decision + ' (RU)';
@@ -106,6 +120,7 @@ export function AdminModerationPage({ language }: { language: Language }) {
         const user = await adminUserApi.updateUserStatus(token, selected.targetId, 'BLOCKED', language);
         setSelected({ ...selected, targetStatus: user.status });
         setConfirmBlock(false);
+        setSelected(undefined);
       } else if (removing && selected.commentId) {
         await moderationRequest<void>(language, '/comments/' + selected.commentId + '/remove', {
           method: 'POST', body: { reason: reason.trim(), reasonRu: reasonRu.trim() },
@@ -128,10 +143,27 @@ export function AdminModerationPage({ language }: { language: Language }) {
     }
   }
 
+  function openAction(row: Report, action: 'decision' | 'remove' | 'block') {
+    setSelected(row);
+    setDecision(row.status);
+    setReason(action === 'decision' ? row.decisionReason ?? '' : '');
+    setReasonRu(action === 'decision' ? row.decisionReasonRu ?? '' : '');
+    setRemoving(action === 'remove');
+    setConfirmBlock(action === 'block');
+    setActionError(false);
+  }
+
   return (
     <main className="mx-auto max-w-[1360px] space-y-5 px-4 py-6 sm:px-6">
       <h1 className="text-2xl font-bold text-slate-900">{t.heading}</h1>
-      <AdminSystemMessageForm language={language} />
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {statuses.map(status => <button type="button" key={status} aria-pressed={filters.status === status}
+          onClick={() => setFilters(current => ({ ...current, page: 1, status: current.status === status ? '' : status }))}
+          className={`rounded-2xl border bg-white p-4 text-left shadow-sm ${filters.status === status ? 'border-emerald-600 ring-1 ring-emerald-600' : 'border-slate-200'}`}>
+          <span className="block text-sm text-slate-600">{t[status]}</span>
+          <span className="mt-1 block text-2xl font-bold text-emerald-900">{counts[status] ?? '—'}</span>
+        </button>)}
+      </div>
       <div className="grid gap-3 rounded-xl border border-[#e6e4dd] bg-white p-4 sm:grid-cols-3">
         <Input aria-label={t.search} placeholder={t.search} allowClear maxLength={200}
           value={query} onChange={(e) => setQuery(e.target.value)} />
@@ -149,21 +181,28 @@ export function AdminModerationPage({ language }: { language: Language }) {
               {result.rows.map((row) => (
                 <li key={row.kind + row.id} className="space-y-3 rounded-xl border border-[#e6e4dd] bg-white p-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <strong>{t[row.kind]} · {t[row.status]}</strong>
-                    <Button onClick={() => { setSelected(row); setDecision(row.status); setReason(row.decisionReason ?? ''); setReasonRu(row.decisionReasonRu ?? ''); setRemoving(false); setActionError(false); }}>
-                      {t.edit}
-                    </Button>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <strong className="text-slate-900">{t[row.kind]}</strong>
+                      <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${statusStyle[row.status]}`}>{t[row.status]}</span>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      <Button type="primary" onClick={() => openAction(row, 'decision')}>{t.edit}</Button>
+                      {row.commentId && row.body && <Button danger onClick={() => openAction(row, 'remove')}>{removeLabel}</Button>}
+                      {row.targetRole === 'USER' && <Button disabled={row.targetStatus === 'BLOCKED'} onClick={() => openAction(row, 'block')}>
+                        {row.targetStatus === 'BLOCKED' ? t.blocked : t.block}
+                      </Button>}
+                    </div>
                   </div>
-                  <dl className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
+                  <dl className="grid gap-4 border-t border-slate-100 pt-4 text-sm sm:grid-cols-2 lg:grid-cols-3">
                     {[
-                      [t.from, row.reporter || row.reporterId], [t.target, row.target || row.targetId],
+                      [t.from, row.reporter], [t.target, row.target],
                       [t.product, (language === 'ru' ? row.titleRu || row.titleUz : row.titleUz || row.titleRu) || row.slug],
                       [t.comment, row.body], [t.reason, reasons[row.reason]?.[language]],
                       [t.details, row.details], [t.date, formatOrderDateTime(row.createdAt, language)],
                       [t.decision, language === 'ru' ? row.decisionReasonRu || row.decisionReason : row.decisionReason],
                     ].map(([label, value]) => <div key={label} className="min-w-0">
-                      <dt className="font-medium text-slate-600">{label}</dt>
-                      <dd className="whitespace-pre-wrap break-words">{value || t.missing}</dd>
+                      <dt className="mb-1 text-xs font-semibold text-slate-500">{label}</dt>
+                      <dd className="whitespace-pre-wrap break-words leading-relaxed text-slate-800">{value || t.missing}</dd>
                     </div>)}
                   </dl>
                 </li>
@@ -171,7 +210,7 @@ export function AdminModerationPage({ language }: { language: Language }) {
             </ul>}
       {result && result.total > 20 && <Pagination current={filters.page} total={result.total} pageSize={20}
         showSizeChanger={false} onChange={(page) => setFilters((current) => ({ ...current, page }))} />}
-      {selected && <Modal open centered title={removing ? removeLabel : t.edit} okText={removing ? removeLabel : t.save} cancelText={t.cancel}
+      {selected && !confirmBlock && <Modal open centered title={removing ? removeLabel : t.edit} okText={removing ? removeLabel : t.save} cancelText={t.cancel}
         confirmLoading={busy} okButtonProps={{ disabled: !canSave || confirmBlock, danger: removing }}
         onCancel={() => { if (!pending.current) { setSelected(undefined); setConfirmBlock(false); } }}
         onOk={() => void submit(false)}>
@@ -182,23 +221,12 @@ export function AdminModerationPage({ language }: { language: Language }) {
             disabled={busy} onChange={(event) => setReason(event.target.value)} />
           <Input.TextArea aria-label={reasonRuLabel} placeholder={reasonRuLabel} value={reasonRu} maxLength={1000} rows={3}
             disabled={busy} onChange={(event) => setReasonRu(event.target.value)} />
-          {!removing && selected.commentId && selected.body && (
-            <Button danger disabled={busy} onClick={() => { setRemoving(true); setReason(''); setReasonRu(''); setActionError(false); }}>
-              {removeLabel}
-            </Button>
-          )}
-          {!removing && selected.targetRole === 'USER' && (
-            <Button type="default" danger disabled={busy || selected.targetStatus === 'BLOCKED'}
-              onClick={() => { setActionError(false); setConfirmBlock(true); }}>
-              {selected.targetStatus === 'BLOCKED' ? t.blocked : t.block}
-            </Button>
-          )}
           {actionError && !confirmBlock && <Alert type="error" title={t.error} />}
         </div>
       </Modal>}
       {confirmBlock && <Modal open centered title={t.confirm} okText={t.block} cancelText={t.cancel}
         okButtonProps={{ danger: true }} confirmLoading={busy}
-        onOk={() => void submit(true)} onCancel={() => { if (!pending.current) setConfirmBlock(false); }}>
+        onOk={() => void submit(true)} onCancel={() => { if (!pending.current) { setConfirmBlock(false); setSelected(undefined); } }}>
         {selected?.target}
         {actionError && <Alert type="error" title={t.error} />}
       </Modal>}

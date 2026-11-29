@@ -11,7 +11,11 @@ import { ChatVoicePlayer, voiceTime } from './ChatVoicePlayer';
 import { API_BASE_URL } from '../constants';
 import type { Language } from '../types/auth';
 
+export type ChatPreview = { text: string; createdAt: string };
+
 type Props = {
+  onUnreadCount?: (count: number) => void;
+  onPreview?: (preview: ChatPreview | undefined) => void;
   admin?: boolean;
   active?: boolean;
   onSystemChanged?: () => void;
@@ -289,7 +293,7 @@ function Media({ message, request, language }: Pick<Props, 'request' | 'language
   </div>;
 }
 
-export function SupportChat({ admin = false, active: visible = true, onSystemChanged, onBack, actorId, token, language, request }: Props) {
+export function SupportChat({ admin = false, active: visible = true, onSystemChanged, onPreview, onUnreadCount, onBack, actorId, token, language, request }: Props) {
   const t = copy[language];
   const labels = language === 'ru'
     ? { reply: 'Ответить', react: 'Реакция', remove: 'Удалить', deleted: 'Сообщение удалено',
@@ -483,6 +487,9 @@ export function SupportChat({ admin = false, active: visible = true, onSystemCha
         if (!alive) return;
         const event = JSON.parse(data);
         switch (event.type) {
+          case 'UNREAD_COUNT':
+            if (typeof event.count === 'number') onUnreadCount?.(event.count);
+            break;
           case 'SYSTEM_MESSAGES_CHANGED':
             onSystemChanged?.();
             break;
@@ -491,6 +498,7 @@ export function SupportChat({ admin = false, active: visible = true, onSystemCha
             setConnectionFailed(false);
             delay = 1000;
             setReady(true);
+            if (onUnreadCount) frame('UNREAD_COUNT');
             onSystemChanged?.();
             if (admin) frame('CONVERSATIONS');
             if (!admin || userId) frame('HISTORY', { requestId: 'latest' });
@@ -517,7 +525,8 @@ export function SupportChat({ admin = false, active: visible = true, onSystemCha
             setHasMoreConversations(page.length === 30);
             break;
           }
-          case 'MESSAGE': {
+          case 'MESSAGE':
+            if (onUnreadCount) frame('UNREAD_COUNT'); {
             const message = event.data as Message;
             if (admin) frame('CONVERSATIONS');
             if (admin && message.userId !== userId) break;
@@ -526,7 +535,8 @@ export function SupportChat({ admin = false, active: visible = true, onSystemCha
               [...current, message].sort((left, right) => left.id - right.id));
             break;
           }
-          case 'MESSAGE_UPDATED': {
+          case 'MESSAGE_UPDATED':
+            if (onUnreadCount) frame('UNREAD_COUNT'); {
             const update = event.data as Message;
             if (admin && update.deleted) frame('CONVERSATIONS');
             if (admin && update.userId !== userId) break;
@@ -549,6 +559,7 @@ export function SupportChat({ admin = false, active: visible = true, onSystemCha
             }
             break;
           case 'READ':
+            if (onUnreadCount) frame('UNREAD_COUNT');
             if (admin) frame('CONVERSATIONS');
             if (admin && event.data.userId !== userId) break;
             setMessages(current => current.map(message => message.id <= event.data.throughId &&
@@ -630,14 +641,40 @@ export function SupportChat({ admin = false, active: visible = true, onSystemCha
   }, [admin, userId, jumpToId]);
 
   useEffect(() => {
-    function markRead() {
-      if (!visible || !ready || document.visibilityState !== 'visible') return;
-      const latest = messages.slice().reverse().find(message => message.senderAdmin !== admin && !message.readAt && !message.deleted);
-      if (latest && latest.id > seen.current && frame('MARK_READ', { throughId: latest.id })) seen.current = latest.id;
+    if (!onPreview) return;
+    const latest = messages.slice().reverse().find((message) => !message.deleted);
+    onPreview(latest ? {
+      text: latest.text || (latest.kind === 'IMAGE' ? (language === 'ru' ? 'Фото' : 'Rasm') : t.recording),
+      createdAt: latest.createdAt,
+    } : undefined);
+  }, [messages, onPreview, language, t.recording]);
+
+  useEffect(() => {
+    if (!visible || !ready) return;
+    const mark = (id: number) => {
+      if (document.visibilityState === 'visible' && id > seen.current && frame('MARK_READ', { throughId: id })) {
+        seen.current = id;
+      }
+    };
+    const incoming = messages.filter(message => message.senderAdmin !== admin && !message.readAt && !message.deleted);
+    if (admin) {
+      const markLatest = () => { const latest = incoming.at(-1); if (latest) mark(latest.id); };
+      markLatest();
+      document.addEventListener('visibilitychange', markLatest);
+      return () => document.removeEventListener('visibilitychange', markLatest);
     }
-    markRead();
-    document.addEventListener('visibilitychange', markRead);
-    return () => document.removeEventListener('visibilitychange', markRead);
+    const nodes = incoming.flatMap(message => {
+      const node = messageList.current?.querySelector('[data-message-id="' + message.id + '"]');
+      return node ? [node] : [];
+    });
+    const observer = new IntersectionObserver(entries => {
+      const visibleIds = entries.filter(entry => entry.isIntersecting).map(entry => Number(entry.target.getAttribute('data-message-id')));
+      if (visibleIds.length) mark(Math.max(...visibleIds));
+    }, { threshold: 0.1 });
+    nodes.forEach(node => observer.observe(node));
+    const resume = () => nodes.forEach(node => { observer.unobserve(node); observer.observe(node); });
+    document.addEventListener('visibilitychange', resume);
+    return () => { observer.disconnect(); document.removeEventListener('visibilitychange', resume); };
   }, [messages, ready, admin, userId, visible]);
 
   useEffect(() => {
@@ -855,7 +892,7 @@ export function SupportChat({ admin = false, active: visible = true, onSystemCha
   const actionButton = 'min-h-11 rounded-xl bg-green-700 px-4 text-white disabled:opacity-40';
   const fullScreen = Boolean(onBack);
   return <main className={fullScreen
-    ? (onSystemChanged
+    ? (!onPreview && onSystemChanged
       ? 'flex h-[calc(100dvh-4rem-52px-env(safe-area-inset-top)-env(safe-area-inset-bottom))] flex-col overflow-hidden bg-white'
       : 'flex h-[calc(100dvh-4rem-env(safe-area-inset-bottom))] flex-col overflow-hidden bg-white pt-[env(safe-area-inset-top)]')
     : 'mx-auto max-w-6xl px-3 py-4 sm:px-6 sm:py-7'}>

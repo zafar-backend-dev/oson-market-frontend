@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useState, type ComponentProps } from 'react';
+import { useCallback, useEffect, useRef, useState, type ComponentProps } from 'react';
 import { Alert, Button, Spin } from 'antd';
+import { ArrowLeft, Bell, ChevronRight, Headphones } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
-import { SupportChat } from './SupportChat';
+import { SupportChat, type ChatPreview } from './SupportChat';
 import { formatOrderDateTime } from '../utils/orderStatus';
 
 type Props = ComponentProps<typeof SupportChat>;
@@ -11,46 +12,50 @@ const path = '/api/profile/system-messages';
 export function CustomerChat(props: Props) {
   const [params, setParams] = useSearchParams();
   const system = params.get('system') === '1';
-  const [unread, setUnread] = useState(0);
+  const admin = !system && params.get('thread') === 'admin';
+  const [systemUnread, setSystemUnread] = useState(0);
+  const [adminUnread, setAdminUnread] = useState(0);
+  const [preview, setPreview] = useState<ChatPreview>();
   const [messages, setMessages] = useState<Message[]>();
   const [depth, setDepth] = useState(1);
   const [more, setMore] = useState(false);
   const [version, setVersion] = useState(0);
   const [error, setError] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [pending, setPending] = useState<string>();
-  const refresh = useCallback(() => setVersion((n) => n + 1), []);
+  const articles = useRef<HTMLElement>(null);
+  const readInFlight = useRef(new Set<string>());
+  const refresh = useCallback(() => setVersion(n => n + 1), []);
   const ru = props.language === 'ru';
+  const t = ru
+    ? { chats:'Сообщения', admin:'Поддержка', system:'Системные сообщения', empty:'Сообщений пока нет',
+        back:'Назад', error:'Не удалось загрузить данные.', retry:'Повторить', more:'Загрузить ещё', unread:'Непрочитано' }
+    : { chats:'Xabarlar', admin:'Admin', system:'Tizim xabarlari', empty:'Hozircha xabarlar yo‘q',
+        back:'Orqaga', error:'Ma’lumotni yuklab bo‘lmadi.', retry:'Qayta urinish', more:'Yana yuklash', unread:'O‘qilmagan' };
+  const returnToList = () => setParams({}, { replace:true });
 
   useEffect(() => {
     let active = true;
-    void props.request(path + '/unread').then(async (response) => {
-      if (response.ok) {
-        const data = await response.json();
-        if (active) setUnread(data.count);
-      }
+    void props.request(path + '/unread').then(async response => {
+      if (!response.ok) return;
+      const data = await response.json();
+      if (active) setSystemUnread(data.count);
     }).catch(() => {});
-    if (system) {
-      setError(false);
-      setLoading(true);
-      void (async () => {
-        const rows: Message[] = [];
-        let batch: Message[] = [];
-        for (let page = 0; page < depth && active; page += 1) {
-          const cursor = rows.at(-1)?.id;
-          const response = await props.request(path + (cursor ? '?before=' + cursor : ''));
-          if (!response.ok) throw new Error();
-          batch = await response.json();
-          rows.push(...batch);
-          if (batch.length < 30) break;
-        }
-        if (active) {
-          setMessages(rows);
-          setMore(batch.length === 30);
-        }
-      })().catch(() => { if (active) setError(true); })
-        .finally(() => { if (active) setLoading(false); });
-    }
+    setError(false);
+    setLoading(true);
+    void (async () => {
+      const rows: Message[] = [];
+      let batch: Message[] = [];
+      for (let page = 0; page < (system ? depth : 1) && active; page += 1) {
+        const cursor = rows.at(-1)?.id;
+        const response = await props.request(path + (cursor ? '?before=' + cursor : ''));
+        if (!response.ok) throw new Error();
+        batch = await response.json();
+        rows.push(...batch);
+        if (batch.length < 30) break;
+      }
+      if (active) { setMessages(rows); setMore(batch.length === 30); }
+    })().catch(() => { if (active) setError(true); })
+      .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [version, system, props.request, depth]);
 
@@ -63,49 +68,74 @@ export function CustomerChat(props: Props) {
     };
   }, [refresh]);
 
-  async function read(id: string) {
-    if (pending) return;
-    setPending(id);
-    setError(false);
-    try {
-      const result = await props.request(path + '/' + id + '/read', { method: 'POST' });
-      if (!result.ok) throw new Error();
-      setMessages((rows) => rows?.map((row) => row.id === id ? { ...row, readAt: new Date().toISOString() } : row));
-      refresh();
-    } catch { setError(true); }
-    finally { setPending(undefined); }
-  }
+  useEffect(() => {
+    if (!system || !articles.current) return;
+    const nodes = [...articles.current.querySelectorAll<HTMLElement>('[data-unread-id]')];
+    const observer = new IntersectionObserver(entries => {
+      if (document.visibilityState !== 'visible') return;
+      for (const entry of entries) {
+        const id = (entry.target as HTMLElement).dataset.unreadId;
+        if (!entry.isIntersecting || !id || readInFlight.current.has(id)) continue;
+        readInFlight.current.add(id);
+        void props.request(path + '/' + id + '/read', { method:'POST' }).then(response => {
+          if (!response.ok) throw new Error();
+          setMessages(rows => rows?.map(row => row.id === id ? {...row, readAt:new Date().toISOString()} : row));
+          refresh();
+        }).catch(() => setError(true)).finally(() => { readInFlight.current.delete(id); });
+      }
+    });
+    const observe = () => nodes.forEach(node => { observer.unobserve(node); observer.observe(node); });
+    observe();
+    document.addEventListener('visibilitychange', observe);
+    return () => { observer.disconnect(); document.removeEventListener('visibilitychange', observe); };
+  }, [system, messages, props.request, refresh]);
 
+  const conversations = [
+    { label:t.admin, icon:Headphones, preview:preview?.text, time:preview?.createdAt, count:adminUnread, query:'thread=admin' },
+    { label:t.system, icon:Bell, preview:messages?.[0]?.title, time:messages?.[0]?.createdAt, count:systemUnread, query:'system=1' },
+  ];
   return (
-    <div className="mx-auto max-w-6xl bg-white">
-      <nav aria-label={ru ? 'Чаты' : 'Suhbatlar'} className="flex flex-wrap gap-2 border-b border-slate-200 px-4 py-2" style={props.onBack ? { minHeight: 52, paddingTop: "calc(8px + env(safe-area-inset-top))" } : undefined}>
-        {props.onBack && system && <Button onClick={props.onBack}>{ru ? 'Назад' : 'Orqaga'}</Button>}
-        <Button type={system ? 'default' : 'primary'} onClick={() => setParams({})} aria-pressed={!system}>
-          {ru ? 'Администратор' : 'Admin'}
-        </Button>
-        <Button type={system ? 'primary' : 'default'} onClick={() => setParams({ system: '1' })} aria-pressed={system}>
-          {ru ? 'Системные сообщения' : 'Tizim xabarlari'} ({unread})
-        </Button>
-      </nav>
-      <div hidden={system}><SupportChat {...props} active={!system} onSystemChanged={refresh} /></div>
-      {system && <main className="space-y-3 px-4 pb-20 pt-4">
-        {error && <Alert type="error" title={ru ? 'Не удалось загрузить данные.' : 'Ma’lumotni yuklab bo‘lmadi.'}
-          action={<Button onClick={refresh}>{ru ? 'Повторить' : 'Qayta urinish'}</Button>} />}
-        {!messages && !error && <Spin />}
-        {messages?.length === 0 && <p>{ru ? 'Сообщений пока нет.' : 'Hozircha tizim xabarlari yo‘q.'}</p>}
-        {messages?.map((message) => <article key={message.id}
-          className="space-y-2 rounded-xl border border-slate-200 p-4 text-slate-900">
-          <h2 className="font-semibold">{message.title}</h2>
-          <p className="whitespace-pre-wrap break-words">{message.body}</p>
-          <div className="flex flex-wrap items-center gap-3 text-sm text-slate-600">
-            <time dateTime={message.createdAt}>{formatOrderDateTime(message.createdAt, props.language)}</time>
-            <span>{message.readAt ? (ru ? 'Прочитано' : 'O‘qilgan') : (ru ? 'Не прочитано' : 'O‘qilmagan')}</span>
-            {!message.readAt && <Button size="small" loading={pending === message.id} onClick={() => void read(message.id)}>
-              {ru ? 'Отметить прочитанным' : 'O‘qilgan deb belgilash'}
-            </Button>}
+    <div className="mx-auto max-w-5xl bg-white text-slate-900">
+      {!admin && !system && <main className="px-4 py-6 sm:px-8 sm:py-10" style={props.onBack ? { paddingTop:'calc(24px + env(safe-area-inset-top))' } : undefined}>
+        <header className="mb-6 flex items-center gap-3">
+          {props.onBack && <Button icon={<ArrowLeft size={18}/>} onClick={props.onBack} aria-label={t.back} />}
+          <h1 className="text-2xl font-bold sm:text-3xl">{t.chats}</h1>
+        </header>
+        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+          {conversations.map(({ label, icon:Icon, preview:text, time, count, query }) =>
+            <button type="button" key={label} onClick={() => setParams(query)}
+              className="flex w-full items-center gap-4 border-b border-slate-100 px-4 py-5 text-left last:border-0 hover:bg-emerald-50/50 sm:px-6">
+              <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-emerald-100 text-emerald-800"><Icon size={23}/></span>
+              <span className="min-w-0 flex-1"><span className="block font-semibold">{label}</span><span className="block truncate text-sm text-slate-500">{text || t.empty}</span></span>
+              <span className="flex shrink-0 flex-col items-end gap-1 text-xs text-slate-500">
+                {time && <time dateTime={time}>{formatOrderDateTime(time, props.language)}</time>}
+                {count > 0 && <span aria-label={t.unread + ' ' + count} className="rounded-full bg-emerald-700 px-2 py-0.5 text-white">{count}</span>}
+              </span>
+              <ChevronRight size={18} className="shrink-0 text-slate-400"/>
+            </button>)}
+        </div>
+      </main>}
+      {admin && !props.onBack && <div className="px-4 pt-3"><Button icon={<ArrowLeft size={16}/>} onClick={returnToList}>{t.back}</Button></div>}
+      <div hidden={!admin}>
+        <SupportChat {...props} onBack={props.onBack ? returnToList : undefined} active={admin} onSystemChanged={refresh} onPreview={setPreview} onUnreadCount={setAdminUnread} />
+      </div>
+      {system && <main ref={articles} className="min-h-[70vh] space-y-4 bg-[#f5f8f6] px-4 pb-20 sm:px-8">
+        <header className="sticky top-0 z-10 flex items-center gap-3 border-b border-emerald-100 bg-[#f5f8f6] py-4" style={props.onBack ? {paddingTop:'calc(16px + env(safe-area-inset-top))'} : undefined}>
+          <Button icon={<ArrowLeft size={18}/>} onClick={returnToList} aria-label={t.back}/>
+          <Bell size={20} className="text-emerald-700"/><h1 className="text-lg font-bold">{t.system}</h1>
+        </header>
+        {error && <Alert type="error" title={t.error} action={<Button onClick={refresh}>{t.retry}</Button>}/>}
+        {!messages && !error && <Spin/>}
+        {messages?.length === 0 && <p className="py-10 text-center text-slate-500">{t.empty}</p>}
+        {messages?.map(message => <article key={message.id} data-unread-id={message.readAt ? undefined : message.id}
+          className="rounded-2xl border border-emerald-100 bg-white p-4 shadow-sm sm:p-6">
+          <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="font-semibold text-emerald-950">{message.title}</h2>
+            <time className="text-xs text-slate-500" dateTime={message.createdAt}>{formatOrderDateTime(message.createdAt, props.language)}</time>
           </div>
+          <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-slate-700">{message.body}</p>
         </article>)}
-        {more && <Button loading={loading} onClick={() => setDepth((n) => n + 1)}>{ru ? 'Загрузить ещё' : 'Yana yuklash'}</Button>}
+        {more && <Button loading={loading} onClick={() => setDepth(n => n + 1)}>{t.more}</Button>}
       </main>}
     </div>
   );

@@ -54,9 +54,9 @@ export function AdminSystemMessageForm({ language }: { language: Language }) {
     finally { pending.current = false; setBusy(false); }
   }
 
-  return <details className="rounded-xl border border-slate-200 bg-white p-4">
-    <summary className="cursor-pointer font-semibold">{ru ? 'Отправить системное сообщение' : 'Tizim xabari yuborish'}</summary>
-    <div className="mt-4 space-y-3">
+  return <main className="mx-auto max-w-5xl px-4 py-6 sm:px-8">
+    <h1 className="text-2xl font-bold text-slate-900">{ru ? 'Отправить системное сообщение' : 'Tizim xabari yuborish'}</h1>
+    <div className="mt-6 space-y-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
       <Select className="w-full sm:w-72" disabled={busy} value={all ? 'all' : 'one'}
         onChange={(value) => setAll(value === 'all')} options={[
           { value: 'one', label: ru ? 'Одному пользователю' : 'Bitta foydalanuvchiga' },
@@ -68,9 +68,13 @@ export function AdminSystemMessageForm({ language }: { language: Language }) {
           onSearch={() => void search()} placeholder={ru ? 'Имя пользователя или email' : 'Login yoki email'} />
         <Select className="min-w-52" disabled={busy} value={recipient} onChange={setRecipient}
           placeholder={ru ? 'Выберите пользователя' : 'Foydalanuvchini tanlang'}
-          options={users.map((user) => ({ value: user.id, label: user.username || user.email }))} />
+          loading={searching} notFoundContent={ru ? 'Пользователи не найдены' : 'Foydalanuvchilar topilmadi'}
+          options={users.map((user) => {
+            const name = [user.firstName, user.lastName].filter(Boolean).join(' ');
+            return { value:user.id, label:[name, user.email].filter(Boolean).join(' · ') || user.username };
+          })} />
       </div>}
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-4 border-t border-slate-100 pt-4 sm:grid-cols-2">
         {fields.map((key) => {
           const title = key.startsWith('title');
           const label = (title ? (ru ? 'Заголовок' : 'Sarlavha') : (ru ? 'Текст' : 'Matn')) + ' (' + key.slice(-2).toUpperCase() + ')';
@@ -78,7 +82,10 @@ export function AdminSystemMessageForm({ language }: { language: Language }) {
             maxLength: title ? 160 : 4000,
             onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
               setContent((current) => ({ ...current, [key]: e.target.value })) };
-          return title ? <Input key={key} {...props} /> : <Input.TextArea key={key} rows={3} {...props} />;
+          return <label key={key} className="space-y-1.5">
+            <span className="block text-sm font-semibold text-slate-700">{label}</span>
+            {title ? <Input {...props} /> : <Input.TextArea rows={4} {...props} />}
+          </label>;
         })}
       </div>
       <Button type="primary" loading={busy} disabled={(!all && !recipient) || fields.some((key) => !content[key].trim())}
@@ -86,5 +93,5 @@ export function AdminSystemMessageForm({ language }: { language: Language }) {
       {count !== undefined && <Alert type="success" title={(ru ? 'Получателей: ' : 'Qabul qiluvchilar: ') + count} />}
       {error && <Alert type="error" title={ru ? 'Не удалось выполнить действие.' : 'Amal bajarilmadi.'} />}
     </div>
-  </details>;
+  </main>;
 }
