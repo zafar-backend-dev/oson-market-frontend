@@ -45,6 +45,7 @@ export interface CartItem {
 }
 
 export interface CatalogProduct {
+  createdAt?: string | null;
   id: string;
   slug: string;
   title: string;

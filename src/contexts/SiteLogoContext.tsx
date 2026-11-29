@@ -1,3 +1,4 @@
+import { useBrandingVersions } from '../services/brandingVersions';
 import {
   createContext,
   useCallback,
@@ -42,7 +43,11 @@ function syncDocumentFavicon(href: string): void {
 }
 
 export function SiteLogoProvider({ children }: { children: ReactNode }) {
-  const [logoVersion, setLogoVersion] = useState<string | null>(null);
+  const { logoVersion: remoteVersion } = useBrandingVersions();
+  const [localVersion, setLogoVersion] = useState<string | null>(null);
+  const logoVersion = remoteVersion && localVersion
+    ? (Date.parse(remoteVersion) >= Date.parse(localVersion) ? remoteVersion : localVersion)
+    : remoteVersion ?? localVersion;
 
   const logoUrl = useMemo(() => buildSiteLogoUrl(logoVersion), [logoVersion]);
 
@@ -52,7 +57,8 @@ export function SiteLogoProvider({ children }: { children: ReactNode }) {
 
   const notifyLogoUpdated = useCallback((updatedAt?: string | null) => {
     const clean = typeof updatedAt === 'string' && updatedAt.trim() ? updatedAt.trim() : null;
-    setLogoVersion(clean ?? String(Date.now()));
+    setLogoVersion(clean ?? new Date().toISOString());
+    window.dispatchEvent(new Event("oson-branding-updated"));
   }, []);
 
   const value = useMemo<SiteLogoContextValue>(

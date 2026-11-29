@@ -34,11 +34,13 @@ function SlideImage({
   alt,
   emptyLabel,
   imgClassName,
+  preload = false,
 }: {
   url: string | null | undefined;
   alt: string;
   emptyLabel?: string;
   imgClassName: string;
+  preload?: boolean;
 }) {
   const resolvedUrl = resolveCatalogMediaUrl(url);
   const [failed, setFailed] = useState(false);
@@ -53,7 +55,7 @@ function SlideImage({
         src={resolvedUrl}
         alt={alt}
         referrerPolicy="no-referrer"
-        loading="lazy"
+        loading={preload ? "eager" : "lazy"}
         draggable={false}
         onError={() => setFailed(true)}
         className={`${imgClassName} select-none`}
@@ -93,6 +95,7 @@ export function SwipeableProductGallery({
   const [internalIndex, setInternalIndex] = useState(0);
   const [dragOffsetPx, setDragOffsetPx] = useState(0);
   const [isDragging, setIsDragging] = useState(false);
+  const [preload, setPreload] = useState(false);
 
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const gestureRef = useRef<{
@@ -153,9 +156,14 @@ export function SwipeableProductGallery({
     const observer = new IntersectionObserver(([entry]) => {
       window.clearInterval(timer);
       if (!entry?.isIntersecting) return;
+      setPreload(true);
       timer = window.setInterval(() => {
         if (!document.hidden && gestureRef.current.pointerId === null) {
-          setInternalIndex((current) => (current + 1) % safeImages.length);
+          setInternalIndex(current => {
+            const next = (current + 1) % safeImages.length;
+            const image = viewport.querySelectorAll('[data-gallery-slide]')[next]?.querySelector('img');
+            return image?.complete && image.naturalWidth > 0 ? next : current;
+          });
         }
       }, autoAdvanceMs);
     });
@@ -315,15 +323,16 @@ export function SwipeableProductGallery({
       ) : (
         <>
           <div
-            className="flex h-full w-full"
+            className={`flex h-full w-full motion-reduce:!transition-none ${autoAdvanceMs ? "bg-white" : ""}`}
             style={{
               transform: `translate3d(${-activeIndex * 100 + dragPercent}%, 0, 0)`,
-              transition: isDragging ? 'none' : 'transform 260ms cubic-bezier(0.22, 1, 0.36, 1)',
+              transition: isDragging ? 'none' : `transform ${autoAdvanceMs ? 450 : 260}ms cubic-bezier(0.22, 1, 0.36, 1)`,
             }}
           >
             {safeImages.map((img, idx) => (
-              <div key={img.id || idx} className="w-full h-full shrink-0">
+              <div key={img.id || idx} data-gallery-slide className="w-full h-full shrink-0">
                 <SlideImage
+                  preload={preload}
                   url={img.imageUrl}
                   alt={alt}
                   emptyLabel={emptyLabel}

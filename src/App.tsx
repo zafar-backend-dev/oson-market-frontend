@@ -1,3 +1,4 @@
+import { AdminDeletedAccountsPage } from './components/AdminDeletedAccountsPage';
 import { RecoveryMaintenance, useRecoveryMaintenance } from './RecoveryMaintenance';
 import { App as NativeApp } from '@capacitor/app';
 import { useSessionCheck } from './services/useSessionCheck';
@@ -874,6 +875,7 @@ function OsonMarketShell({ language, onUpdateLanguage }: OsonMarketShellProps) {
           </> : <Navigate to="/" replace />} />}
           <Route path="/admin/backups" element={profile.role === 'ADMIN' ? <><StoreHeader language={language} profile={profile} profileComplete={isProfileComplete(profile)} onLanguageChange={handleLanguageChange} onLogout={handleLogout} /><AdminBackupPage language={language} request={requestAndroidRelease} /></> : <Navigate to="/" replace />} />
           <Route path="/admin/legal" element={profile.role === 'ADMIN' ? <><StoreHeader language={language} profile={profile} profileComplete={isProfileComplete(profile)} onLanguageChange={handleLanguageChange} onLogout={handleLogout} /><AdminLegalPage language={language} request={requestAndroidRelease} /></> : <Navigate to="/" replace />} />
+          <Route path="/admin/deleted-accounts" element={!Capacitor.isNativePlatform() && profile.role === 'ADMIN' ? <><StoreHeader language={language} profile={profile} profileComplete={isProfileComplete(profile)} onLanguageChange={handleLanguageChange} onLogout={handleLogout} /><AdminDeletedAccountsPage language={language} request={requestAndroidRelease} /></> : <Navigate to="/" replace />} />
           <Route path="/admin/android-release" element={profile.role === 'ADMIN' ? <>
             <StoreHeader language={language} profile={profile} profileComplete={isProfileComplete(profile)} onLanguageChange={handleLanguageChange} onLogout={handleLogout} />
             <AdminAndroidReleasePage language={language} request={requestAndroidRelease} />
@@ -1034,7 +1036,7 @@ function OsonMarketShell({ language, onUpdateLanguage }: OsonMarketShellProps) {
           <Route
             path="/admin/site-logo"
             element={
-              <AdminSiteLogoPage
+              !Capacitor.isNativePlatform() ? <AdminSiteLogoPage
                 language={language}
                 onLanguageChange={handleLanguageChange}
                 profile={profile}
@@ -1042,7 +1044,7 @@ function OsonMarketShell({ language, onUpdateLanguage }: OsonMarketShellProps) {
                 onProfileUpdated={handleProfileUpdated}
                 onUnauthorized={handleUnauthorized}
                 onLogout={handleLogout}
-              />
+              /> : <Navigate to="/" replace />
             }
           />
           <Route

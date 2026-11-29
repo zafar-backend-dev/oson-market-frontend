@@ -581,13 +581,13 @@ export function StoreHeader({
           icon: <Bell className="w-4 h-4 shrink-0" />,
           active: isTelegramRecipientsRoute,
         },
-        {
+        ...(!Capacitor.isNativePlatform() ? [{
           key: 'admin-site-logo',
           path: '/admin/site-logo',
           label: t.workspace.menuSiteLogo,
           icon: <ImageIcon className="w-4 h-4 shrink-0" />,
           active: cleanPath === '/admin/site-logo',
-        },
+        }] : []),
         {
           key: 'admin-backups', path: '/admin/backups',
           label: language === 'ru' ? 'Защита данных' : 'Ma’lumotlar himoyasi',
@@ -598,7 +598,11 @@ export function StoreHeader({
           key: 'admin-legal', path: '/admin/legal',
       label: language === 'ru' ? 'Правовые документы' : 'Huquqiy hujjatlar',
       icon: <Download className="size-4 shrink-0" />, active: cleanPath === '/admin/legal',
-    }, {
+    }, ...(!Capacitor.isNativePlatform() ? [{
+      key: 'admin-deleted-accounts', path: '/admin/deleted-accounts',
+      label: language === 'ru' ? 'Удалённые аккаунты' : 'O‘chirilgan hisoblar',
+      icon: <Download className="size-4 shrink-0" />, active: cleanPath === '/admin/deleted-accounts',
+    }] : []), {
       key: 'admin-android-release', path: '/admin/android-release',
           label: language === 'ru' ? 'Обновления Android' : 'Android yangilanishlari',
           icon: <Download className="size-4 shrink-0" />, active: cleanPath === '/admin/android-release',

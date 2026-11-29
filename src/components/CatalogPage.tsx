@@ -1,3 +1,5 @@
+import { NewProductBadge } from './NewProductBadge';
+import { brandBannerUrl, useBrandingVersions } from '../services/brandingVersions';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, App as AntApp, Button, Empty, Input, Skeleton } from 'antd';
 import {
@@ -204,7 +206,8 @@ function CatalogProductCard({
       className="group bg-white border border-[#e6e4dd] hover:border-[#86efac] rounded-xl overflow-hidden flex flex-col transition-all duration-200 hover:shadow-sm"
     >
       {/* Product Cover Image: aspect-[4/3], object-contain so nothing is cropped */}
-      <div className="bg-white border-b border-[#f2f0ea]">
+      <div className="relative bg-white border-b border-[#f2f0ea]">
+        <NewProductBadge createdAt={product.createdAt} language={language} />
         <SwipeableProductGallery
           images={galleryImages}
           autoAdvanceMs={3000}
@@ -346,7 +349,8 @@ export function CatalogPage({
   const [loading, setLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
-  const [heroImageFailed, setHeroImageFailed] = useState(false);
+  const { bannerVersion } = useBrandingVersions();
+  const [failedBanner, setFailedBanner] = useState<string>();
 
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authModalProduct, setAuthModalProduct] = useState<CatalogProduct | null>(null);
@@ -711,14 +715,14 @@ export function CatalogPage({
           </div>
 
           {/* Slim Desktop Accent Visual (omitted on mobile so search + categories + first product row fit immediately) */}
-          <div className="hidden md:block w-56 lg:w-64 h-24 rounded-lg overflow-hidden bg-[#f7f6f2] border border-[#e6e4dd] shrink-0">
-            {!heroImageFailed ? (
+          <div className={bannerVersion ? "w-full aspect-[1024/500] md:w-56 lg:w-64 md:h-24 rounded-lg overflow-hidden shrink-0 bg-white dark:bg-slate-900" : "hidden md:block w-56 lg:w-64 h-24 rounded-lg overflow-hidden bg-[#f7f6f2] border border-[#e6e4dd] shrink-0"}>
+            {failedBanner !== (bannerVersion ?? "") ? (
               <img
-                src={STOREFRONT_HERO_IMAGE}
+                src={bannerVersion ? brandBannerUrl(bannerVersion) : STOREFRONT_HERO_IMAGE}
                 alt={t.heroImageAlt}
                 referrerPolicy="no-referrer"
-                onError={() => setHeroImageFailed(true)}
-                className="w-full h-full object-cover"
+                onError={() => setFailedBanner(bannerVersion ?? "")}
+                className={bannerVersion ? "w-full h-full object-contain" : "w-full h-full object-cover"}
               />
             ) : (
               <div className="w-full h-full flex items-center justify-center p-3">

@@ -1,3 +1,6 @@
+import { App as NativeApp } from '@capacitor/app';
+import { Capacitor } from '@capacitor/core';
+import { ProductPhotoViewer } from './ProductPhotoViewer';
 import { PUBLIC_SITE_ORIGIN } from '../constants';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { InputRef } from 'antd';
@@ -45,6 +48,16 @@ import { StoreHeader } from './StoreHeader';
 import { SwipeableProductGallery } from './SwipeableProductGallery';
 import { VariantPriceDisplay } from './VariantPriceDisplay';
 
+function subscribePhotoBack(close: () => void) {
+  if (!Capacitor.isNativePlatform()) return () => {};
+  let active = true;
+  const listener = NativeApp.addListener('backButton', () => { if (active) close(); });
+  return () => {
+    active = false;
+    void listener.then(handle => handle.remove()).catch(() => {});
+  };
+}
+
 interface CatalogProductDetailPageProps {
   language: Language;
   onLanguageChange: (lang: Language) => void;
@@ -82,6 +95,7 @@ export function CatalogProductDetailPage({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const [selectedVariantId, setSelectedVariantId] = useState<string | null>(null);
+  const [photoIndex, setPhotoIndex] = useState<number | null>(null);
   const [selectedImageId, setSelectedImageId] = useState<string | null>(null);
 
   const [loginModalOpen, setLoginModalOpen] = useState(false);
@@ -472,12 +486,17 @@ export function CatalogProductDetailPage({
                   prevLabel={tc.prevImageAriaLabel}
                   nextLabel={tc.nextImageAriaLabel}
                   selectedImageId={activeImage?.id ?? null}
+                  onTapImage={activeImage ? () => setPhotoIndex(Math.max(0, galleryImages.findIndex(item => item.id === activeImage.id))) : undefined}
                   onSelectImageId={setSelectedImageId}
                   aspectClassName="aspect-[4/3]"
                   containerClassName="rounded-lg border border-[#e6e4dd] bg-white"
                   imgClassName="w-full h-full object-contain p-2 sm:p-3"
                   arrowsVisibility="always"
                 />
+
+                {photoIndex !== null && galleryImages.length > 0 && <ProductPhotoViewer images={galleryImages}
+                  initialIndex={Math.min(photoIndex, galleryImages.length - 1)} title={displayTitle} language={language}
+                  subscribeBack={subscribePhotoBack} onClose={() => setPhotoIndex(null)} />}
 
                 {galleryImages.length > 1 && (
                   <div className="flex items-center gap-2 overflow-x-auto oson-scrollbar-none pb-0.5">

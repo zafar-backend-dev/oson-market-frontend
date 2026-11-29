@@ -64,7 +64,7 @@ export function LegalPage({ kind, language, request, eligible, accountId, onAcco
 
   if (kind === 'delete') {
     return <main className="deletion-page">
-      <Link className="deletion-brand" to="/" aria-label="Oson Market"><SiteLogo language={language} /></Link>
+      <Link className="deletion-brand" to="/" aria-label="Oson Market"><SiteLogo language={language} size="lg" imgClassName="!h-16 !max-w-[240px]" /></Link>
       <AccountDeletionFlow language={language} request={request} eligible={eligible}
         accountId={accountId} onAccountDeleted={onAccountDeleted} />
     </main>;

@@ -1,3 +1,4 @@
+import { AdminBrandAssets } from './AdminBrandAssets';
 import { AVATAR_MAX_SOURCE_BYTES, prepareAvatarFile } from '../utils/avatarUpload';
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { Alert, App as AntApp, Button, Result, Spin } from 'antd';
@@ -360,6 +361,7 @@ export function AdminSiteLogoPage({
                 <input
                   ref={fileInputRef}
                   type="file"
+                  accept="image/*,.svg,.heic,.heif"
                   onChange={(e) => void handleFileChange(e)}
                   className="hidden"
                 />
@@ -368,12 +370,10 @@ export function AdminSiteLogoPage({
                   <div className="text-xs font-medium text-slate-600">{tl.previewTitle}</div>
                   {selectedPreviewUrl && selectedMeta ? (
                     <div className="rounded-xl border border-[#86efac] bg-[#f0fdf4]/40 p-5 space-y-3">
-                      <div className="min-h-[160px] flex items-center justify-center bg-white rounded-lg border border-[#e6e4dd] p-4">
-                        <img
-                          src={selectedPreviewUrl}
-                          alt={tl.previewAlt}
-                          className="max-h-28 max-w-full w-auto object-contain"
-                        />
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        {['bg-white', 'bg-slate-950'].map(background => <div key={background} className={`rounded-lg border p-4 ${background}`}>
+                          <img src={selectedPreviewUrl} alt={tl.previewAlt} className="mx-auto h-28 max-w-full object-contain" />
+                        </div>)}
                       </div>
                       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
                         <span className="font-medium text-slate-800 truncate max-w-[260px]">
@@ -433,6 +433,7 @@ export function AdminSiteLogoPage({
             </div>
           </>
         )}
+        {isAdmin && !forbiddenState && <AdminBrandAssets language={language} />}
       </main>
 
       <SiteFooter language={language} />
