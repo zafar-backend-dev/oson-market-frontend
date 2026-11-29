@@ -108,6 +108,7 @@ export interface ProductComment {
   id: string;
   parentId: string | null;
   authorUsername: string;
+  authorPublicUsername?: string | null;
   authorAvatarUrl?: string | null;
   body: string;
   createdAt: string;

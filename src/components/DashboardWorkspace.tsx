@@ -1,6 +1,6 @@
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { AVATAR_MAX_SOURCE_BYTES, prepareAvatarFile } from '../utils/avatarUpload';
-import { useEffect, useRef, useState, type ChangeEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react';
 import {
   Alert,
   App as AntApp,
@@ -12,17 +12,22 @@ import {
 } from 'antd';
 import {
   AtSign,
+  ArrowLeft,
   Camera,
   CheckCircle2,
+  ChevronRight,
   FolderOpen,
   Globe,
   Phone,
   RefreshCw,
   Trash2,
+  UserRoundX,
 } from 'lucide-react';
-import { useLocation } from 'react-router-dom';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { translations } from '../i18n/translations';
 import { authApi, AuthApiError } from '../services/authApi';
+import { catalogSocialApi } from '../services/catalogSocialApi';
+import { PersonalBlockDialog, personalBlockCopy } from './PersonalBlockDialog';
 import type { AuthSession, Language, UserProfile } from '../types/auth';
 import {
   formatCountdown,
@@ -90,6 +95,20 @@ export function DashboardWorkspace({
 }: DashboardWorkspaceProps) {
   const { message } = AntApp.useApp();
   const t = translations[language];
+  const [profileQuery] = useSearchParams();
+  const showBlockedUsers = profile.role !== 'ADMIN' && profileQuery.get('blocked') === '1';
+  const loadBlockedUsers = useCallback(() => catalogSocialApi.blockedUsers(language, session.accessToken),
+    [language, session.accessToken]);
+  const [blockedCount, setBlockedCount] = useState<number | null>(null);
+  useEffect(() => {
+    if (profile.role === 'ADMIN' || showBlockedUsers) return;
+    let current = true;
+    void loadBlockedUsers().then(
+      (users) => { if (current) setBlockedCount(users.length); },
+      () => { if (current) setBlockedCount(null); },
+    );
+    return () => { current = false; };
+  }, [loadBlockedUsers, profile.role, showBlockedUsers]);
   const location = useLocation();
 
   const section: WorkspaceSection =
@@ -415,7 +434,7 @@ export function DashboardWorkspace({
         onLogout={onLogout}
       />
 
-      {section === 'profile' && !profileComplete ? (
+      {section === 'profile' && !profileComplete && !showBlockedUsers ? (
         <ProfileCompletionView
           language={language}
           profile={profile}
@@ -425,7 +444,21 @@ export function DashboardWorkspace({
         />
       ) : (
         <main className="flex-1 w-full max-w-[1040px] mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
-          {section === 'profile' && (
+          {section === 'profile' && showBlockedUsers && (
+            <section className="mx-auto max-w-xl space-y-4">
+              <div className="flex items-center gap-3">
+                <Link to="/profile" className="inline-flex size-10 shrink-0 items-center justify-center rounded-lg text-green-800 hover:bg-green-50"
+                  aria-label={language === 'ru' ? 'Назад в профиль' : 'Profilga qaytish'}>
+                  <ArrowLeft size={20} />
+                </Link>
+                <h1 className="text-xl font-semibold text-slate-900">{personalBlockCopy[language].list}</h1>
+              </div>
+              <PersonalBlockDialog embedded language={language} accessToken={session.accessToken}
+                getBlockedUsers={loadBlockedUsers} onClose={() => {}}
+                changeBlock={(userId) => catalogSocialApi.unblockUser(userId, language, session.accessToken)} />
+            </section>
+          )}
+          {section === 'profile' && !showBlockedUsers && (
             <div className="space-y-6">
               {/* Profile Header & Avatar Management */}
               <div className="bg-white border border-[#e6e4dd] rounded-xl p-5 sm:p-6 space-y-5">
@@ -909,6 +942,14 @@ export function DashboardWorkspace({
                   )}
                 </Descriptions>
               </div>
+              {profile.role !== 'ADMIN' && (
+                <Link to="/profile?blocked=1" className="flex min-h-12 items-center gap-3 rounded-xl border border-[#e6e4dd] bg-white px-4 py-3 text-slate-800 hover:bg-green-50">
+                  <UserRoundX size={20} className="shrink-0 text-green-800" aria-hidden />
+                  <span className="grow font-medium">{personalBlockCopy[language].list}</span>
+                  {blockedCount !== null && <span className="rounded-full bg-green-50 px-2 text-sm tabular-nums text-green-800">{blockedCount}</span>}
+                  <ChevronRight size={18} className="shrink-0 text-slate-500" aria-hidden />
+                </Link>
+              )}
             </div>
           )}
 

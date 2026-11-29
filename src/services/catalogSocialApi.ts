@@ -173,6 +173,10 @@ export type CommentReportReason =
 export interface PersonallyBlockedUser {
   id: string;
   username: string | null;
+  firstName?: string | null;
+  lastName?: string | null;
+  blockedAt?: string | null;
+  hasAvatar?: boolean;
 }
 
 export const catalogSocialApi = {
@@ -185,6 +189,11 @@ export const catalogSocialApi = {
   blockedUsers(language: Language, accessToken: string) {
     return requestProductSocialApi<PersonallyBlockedUser[]>('/api/profile/personal-blocks',
       { method: 'GET', language, accessToken });
+  },
+  async blockedAvatar(userId: string, language: Language, accessToken: string, signal: AbortSignal) {
+    const response = await fetchWithSessionRefresh(`/api/profile/personal-blocks/${encodeURIComponent(userId)}/avatar`,
+      { method: 'GET', language, accessToken, signal });
+    return response.ok ? response.blob() : null;
   },
   unblockUser(userId: string, language: Language, accessToken: string) {
     return requestProductSocialApi<void>(`/api/profile/personal-blocks/${encodeURIComponent(userId)}`,

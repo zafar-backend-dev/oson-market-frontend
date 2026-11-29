@@ -1,7 +1,10 @@
 import { useRef, useState } from 'react';
-import { Alert, App, Input, Modal, Select } from 'antd';
+import { Alert, App, Input, Modal, Radio } from 'antd';
 import { AuthApiError } from '../services/apiError';
 import type { CommentReportReason } from '../services/catalogSocialApi';
+import type { ProductComment } from '../types/catalog';
+import { CommentIdentityPreview } from './CommentIdentityPreview';
+import { useCommentOverlayBack } from './useCommentOverlayBack';
 import type { Language } from '../types/auth';
 
 export const reasons: Record<CommentReportReason, Record<Language, string>> = {
@@ -61,8 +64,9 @@ export const authorReportCopy = {
   },
 };
 
-export function CommentReportDialog({ language, kind, onClose, onSubmit }: {
+export function CommentReportDialog({ language, kind, target, onClose, onSubmit }: {
   kind: ReportTargetKind;
+  target: ProductComment;
   language: Language;
   onClose: () => void;
   onSubmit: (reason: CommentReportReason, details: string) => Promise<boolean>;
@@ -76,6 +80,7 @@ export function CommentReportDialog({ language, kind, onClose, onSubmit }: {
   const [error, setError] = useState('');
   const [sending, setSending] = useState(false);
   const pending = useRef(false);
+  useCommentOverlayBack(true, () => { if (!pending.current) onClose(); });
 
   async function submit() {
     if (!reason || pending.current) return;
@@ -109,6 +114,8 @@ export function CommentReportDialog({ language, kind, onClose, onSubmit }: {
     <Modal
       open
       centered
+      keyboard={false}
+      zIndex={1350}
       width={440}
       title={copy.title}
       okText={copy.submit}
@@ -119,21 +126,20 @@ export function CommentReportDialog({ language, kind, onClose, onSubmit }: {
       onOk={() => void submit()}
       onCancel={() => { if (!pending.current) onClose(); }}
     >
-      <div className="space-y-4 py-3">
-        <div>
-          <label htmlFor="comment-report-reason" className="mb-1 block font-medium">{copy.reason}</label>
-          <Select<CommentReportReason>
-            id="comment-report-reason"
-            className="w-full"
-            options={Object.entries(reasons).map(([value, labels]) => ({ value, label: labels[language] }))}
-            value={reason}
-            onChange={setReason}
-            disabled={sending}
-          />
-        </div>
+      <div className="max-h-[58dvh] space-y-4 overflow-y-auto px-1 py-3">
+        <CommentIdentityPreview language={language} name={target.authorUsername} avatarUrl={target.authorAvatarUrl} />
+        {kind === 'comment' && <p className="line-clamp-3 whitespace-pre-wrap rounded-lg bg-slate-50 p-3 [overflow-wrap:anywhere]">{target.body}</p>}
+        <fieldset>
+          <legend className="mb-2 font-medium">{copy.reason}</legend>
+          <Radio.Group value={reason} onChange={(event) => setReason(event.target.value)} disabled={sending} className="!grid gap-1">
+            {Object.entries(reasons).map(([value, labels]) => (
+              <Radio key={value} value={value} className="rounded-lg border border-slate-200 px-3 py-2">{labels[language]}</Radio>
+            ))}
+          </Radio.Group>
+        </fieldset>
         <div>
           <label htmlFor="comment-report-details" className="mb-1 block font-medium">{copy.details}</label>
-          <Input.TextArea id="comment-report-details" value={details} maxLength={500} rows={3}
+          <Input.TextArea id="comment-report-details" value={details} maxLength={500} showCount rows={3}
             onChange={(event) => setDetails(event.target.value)} disabled={sending} />
           <p className="mt-1 text-xs text-slate-600">{copy.privacy}</p>
         </div>

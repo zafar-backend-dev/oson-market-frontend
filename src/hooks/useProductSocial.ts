@@ -700,6 +700,11 @@ export function useProductSocial({
       }
 
       setCommentLikePendingIds((prev) => [...prev, comment.id]);
+      setThreadsByParentId((prev) => mapCommentInThreads(prev, comment.id, (item) => ({
+        ...item,
+        likedByMe: !comment.likedByMe,
+        likeCount: Math.max(0, comment.likeCount + (comment.likedByMe ? -1 : 1)),
+      })));
       try {
         const response = comment.likedByMe
           ? await catalogSocialApi.unlikeComment(token, pid, comment.id, language)
@@ -714,6 +719,11 @@ export function useProductSocial({
           })),
         );
       } catch (error) {
+        if (activeProductIdRef.current === pid) {
+          setThreadsByParentId((prev) => mapCommentInThreads(prev, comment.id, (item) => ({
+            ...item, likeCount: comment.likeCount, likedByMe: comment.likedByMe,
+          })));
+        }
         await handleMutationError(error, {
           authAction: 'comment-like',
           targetCommentId: comment.id,

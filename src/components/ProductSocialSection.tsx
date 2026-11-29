@@ -1,7 +1,8 @@
 import { CommentTermsDialog } from './CommentTermsDialog';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { TextAreaRef } from 'antd/es/input/TextArea';
-import { Alert, Button, Dropdown, Input, Modal, Skeleton } from 'antd';
+import { Link } from 'react-router-dom';
+import { Alert, App, Button, Drawer, Dropdown, Input, Modal, Skeleton } from 'antd';
 import {
   ChevronDown,
   ChevronUp,
@@ -10,7 +11,9 @@ import {
   LogIn,
   MessageSquare,
   Ellipsis,
-  Flag,
+  MessageSquareWarning,
+  UserRound,
+  UserRoundX,
   Pencil,
   RefreshCw,
   Trash2,
@@ -29,6 +32,10 @@ import type { ProductComment } from '../types/catalog';
 import { formatOrderDateTime } from '../utils/orderStatus';
 import { PersonalBlockDialog, personalBlockCopy } from './PersonalBlockDialog';
 import { authorReportCopy, CommentReportDialog, commentReportCopy, type ReportTargetKind } from './CommentReportDialog';
+
+import { commentInitials, commentName } from './commentIdentity';
+import { useCommentOverlayBack } from './useCommentOverlayBack';
+import { PublicProfileOverlay } from './PublicProfileOverlay';
 
 interface ProductLikeButtonProps {
   language: Language;
@@ -141,7 +148,7 @@ function CommentAuthorAvatar({
       ? 'bg-[#dcfce7] border-[#86efac] text-[#15803d]'
       : 'bg-[#f7f6f2] border-[#e6e4dd] text-slate-700';
 
-  const authorInitial = (authorUsername?.trim()[0] || '?').toUpperCase();
+  const authorInitial = commentInitials(authorUsername);
 
   if (activeSrc) {
     return (
@@ -173,11 +180,12 @@ function CommentAuthorAvatar({
 interface CommentNodeProps {
   comment: ProductComment;
   depth: number;
-  onBlock?: (commentId: string) => void;
-  onReport: (target: { commentId: string; kind: ReportTargetKind }) => void;
+  onBlock?: (comment: ProductComment) => void;
+  onReport: (target: { comment: ProductComment; kind: ReportTargetKind }) => void;
+  menuId: string | null;
+  setMenuId: (id: string | null) => void;
   language: Language;
   isAuthenticated: boolean;
-  currentUsername: string | null;
   currentUserAvatarObjectUrl: string | null;
   socialState: UseProductSocialReturn;
   replyTextAreaRef: React.RefObject<TextAreaRef | null>;
@@ -188,9 +196,10 @@ function CommentNode({
   depth,
   onReport,
   onBlock,
+  menuId,
+  setMenuId,
   language,
   isAuthenticated,
-  currentUsername,
   currentUserAvatarObjectUrl,
   socialState,
   replyTextAreaRef,
@@ -224,15 +233,35 @@ function CommentNode({
   const isLikePending = commentLikePendingIds.includes(comment.id);
   const isReplyingHere = replyTarget?.commentId === comment.id && !comment.deleted && !comment.replyRestricted;
   const isEditingHere = editingComment?.commentId === comment.id && !comment.deleted;
-  const isOwnComment =
-    !comment.deleted &&
-    (Boolean(comment.ownedByMe) ||
-      Boolean(
-        isAuthenticated &&
-          currentUsername &&
-          comment.authorUsername &&
-          comment.authorUsername.trim().toLowerCase() === currentUsername.trim().toLowerCase(),
-      ));
+  const isOwnComment = !comment.deleted && Boolean(comment.ownedByMe);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const name = commentName(comment.authorUsername, language);
+  const { message } = App.useApp();
+  const replyUnavailable = language === 'ru' ? 'Ответ на этот комментарий недоступен.' : 'Bu izohga javob berib bo‘lmaydi.';
+  const [mobileMenu, setMobileMenu] = useState(() => window.matchMedia('(max-width: 639px)').matches);
+  useEffect(() => {
+    const media = window.matchMedia('(max-width: 639px)');
+    const update = () => setMobileMenu(media.matches);
+    media.addEventListener('change', update);
+    return () => media.removeEventListener('change', update);
+  }, []);
+  const menuItems = [
+    { key: 'comment', icon: <MessageSquareWarning size={18} />, label: commentReportCopy[language].title, danger: false },
+    { key: 'author', icon: <UserRound size={18} />, label: authorReportCopy[language].title, danger: false },
+    ...(onBlock ? [{ key: 'block', danger: true, icon: <UserRoundX size={18} />, label: personalBlockCopy[language].block }] : []),
+  ];
+  function chooseAction(key: string) {
+    setMenuId(null);
+    if (key === 'block') onBlock?.(comment);
+    else onReport({ comment, kind: key === 'author' ? 'author' : 'comment' });
+  }
+  const menuButton = (
+    <button type="button" aria-label={commentReportCopy[language].actions} aria-expanded={menuId === comment.id}
+      onClick={mobileMenu ? () => setMenuId(comment.id) : undefined}
+      className="inline-flex size-10 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100">
+      <Ellipsis size={19} />
+    </button>
+  );
 
   const childThread: CommentThreadState | undefined = threadsByParentId[comment.id];
   const isExpanded = Boolean(childThread?.expanded);
@@ -243,11 +272,18 @@ function CommentNode({
   );
 
   const indentClasses =
-    depth === 0
-      ? 'mt-3 ml-3 sm:ml-6 pl-3.5 sm:pl-5 border-l border-[#e6e4dd] space-y-3'
-      : depth < 3
-        ? 'mt-3 ml-2.5 sm:ml-5 pl-3 sm:pl-4 border-l border-[#e6e4dd] space-y-3'
-        : 'mt-3 ml-2 pl-2.5 border-l border-[#e6e4dd] space-y-3';
+    depth < 2 ? 'mt-2 border-l border-slate-200 pl-2 sm:pl-4' : 'mt-2';
+
+  if (comment.deleted && !hasVisibleRepliesControl) return null;
+  const authorAvatar = <CommentAuthorAvatar
+    authorUsername={name}
+    authorAvatarUrl={comment.authorAvatarUrl}
+    depth={depth}
+    deleted={comment.deleted}
+    isOwnComment={isOwnComment}
+    currentUserAvatarObjectUrl={currentUserAvatarObjectUrl}
+    altPrefix={ts.authorAvatarAltPrefix}
+  />;
 
   return (
     <article
@@ -267,22 +303,25 @@ function CommentNode({
             : 'flex items-start gap-3'
         }
       >
-        <CommentAuthorAvatar
-          authorUsername={comment.authorUsername}
-          authorAvatarUrl={comment.authorAvatarUrl}
-          depth={depth}
-          deleted={comment.deleted}
-          isOwnComment={isOwnComment}
-          currentUserAvatarObjectUrl={currentUserAvatarObjectUrl}
-          altPrefix={ts.authorAvatarAltPrefix}
-        />
+        {profileOpen && !comment.deleted && !isOwnComment && (
+          <PublicProfileOverlay language={language} name={name} username={comment.authorPublicUsername}
+            avatarUrl={isProtectedProfileAvatarPath(comment.authorAvatarUrl) ? null : resolveCommentAvatarUrl(comment.authorAvatarUrl)}
+            onClose={() => setProfileOpen(false)} />
+        )}
+        {!comment.deleted && (isOwnComment ? authorAvatar : (
+          <button type="button" onClick={() => setProfileOpen(true)} className="shrink-0 rounded-lg"
+            aria-label={language === 'ru' ? 'Открыть профиль ' + name : name + ' profilini ochish'}>
+            {authorAvatar}
+          </button>
+        ))}
 
         <div className="flex-1 min-w-0 space-y-2">
           {/* Author + Timestamp Metadata */}
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-            <span className={`font-semibold ${isOwnComment ? 'text-[#14532d]' : 'text-slate-900'}`}>
-              {comment.authorUsername || 'user'}
-            </span>
+          {!comment.deleted && <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+            {isOwnComment ? <span className="font-semibold text-[#14532d]">{name}</span> : (
+              <button type="button" onClick={() => setProfileOpen(true)}
+                className="min-w-0 text-left font-semibold text-slate-900 [overflow-wrap:anywhere] hover:underline">{name}</button>
+            )}
             {isOwnComment && (
               <span className="inline-flex items-center rounded-md border border-[#86efac] bg-[#dcfce7] px-1.5 py-0.5 text-[11px] font-semibold leading-none text-[#15803d]">
                 {ts.ownCommentBadge}
@@ -310,7 +349,7 @@ function CommentNode({
                 </span>
               </>
             )}
-          </div>
+          </div>}
 
           {/* Comment Body / Deleted Placeholder / Inline Edit Form */}
           {comment.deleted ? (
@@ -350,7 +389,7 @@ function CommentNode({
               </div>
             </div>
           ) : (
-            <p className="text-sm sm:text-[15px] text-slate-800 leading-relaxed whitespace-pre-wrap break-words">
+            <p className="text-sm sm:text-[15px] text-slate-800 leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]">
               {comment.body}
             </p>
           )}
@@ -374,8 +413,8 @@ function CommentNode({
                   }`}
                 >
                   <Heart
-                    className={`w-3.5 h-3.5 ${
-                      comment.likedByMe ? 'fill-[#e11d48] text-[#e11d48]' : 'fill-none'
+                    className={`w-3.5 h-3.5 transition-transform duration-200 ${
+                      comment.likedByMe ? 'fill-[#e11d48] text-[#e11d48] motion-safe:scale-110' : 'fill-none'
                     }`}
                   />
                   <span className="tabular-nums">{comment.likeCount}</span>
@@ -383,9 +422,9 @@ function CommentNode({
 
                 <button
                   type="button"
-                  onClick={() => startReply(comment)}
-                  disabled={comment.replyRestricted}
-                  title={comment.replyRestricted ? (language === 'ru' ? 'На этот комментарий нельзя ответить.' : 'Bu izohga javob berish cheklangan.') : undefined}
+                  onClick={() => comment.replyRestricted ? void message.info({ content: replyUnavailable, key: 'reply-unavailable' }) : startReply(comment)}
+                  aria-disabled={comment.replyRestricted}
+                  title={comment.replyRestricted ? replyUnavailable : undefined}
                   className={`inline-flex items-center gap-1.5 px-2.5 min-h-[40px] rounded-lg text-xs font-medium transition-colors cursor-pointer ${
                     isOwnComment
                       ? 'text-slate-700 hover:bg-[#dcfce7]/70 hover:text-[#14532d]'
@@ -397,28 +436,28 @@ function CommentNode({
                 </button>
 
                 {isAuthenticated && !isOwnComment && (
-                  <Dropdown
-                    trigger={['click']}
-                    menu={{
-                      items: [
-                        { key: 'comment', icon: <Flag size={16} />, label: commentReportCopy[language].title },
-                        { key: 'author', icon: <Flag size={16} />, label: authorReportCopy[language].title },
-                        ...(onBlock ? [{ key: 'block', label: personalBlockCopy[language].block }] : []),
-                      ],
-                      onClick: ({ key }) => {
-                        if (key === 'block') onBlock?.(comment.id);
-                        else onReport({ commentId: comment.id, kind: key === 'author' ? 'author' : 'comment' });
-                      },
-                    }}
-                  >
-                    <button
-                      type="button"
-                      aria-label={commentReportCopy[language].actions}
-                      className="inline-flex size-10 items-center justify-center rounded-lg text-slate-600 hover:bg-[#f2f0ea]"
-                    >
-                      <Ellipsis size={19} />
-                    </button>
-                  </Dropdown>
+                  mobileMenu ? (
+                    <>
+                      {menuButton}
+                      <Drawer open={menuId === comment.id} keyboard={false} onClose={() => setMenuId(null)}
+                        title={commentReportCopy[language].actions} placement="bottom" height="auto" zIndex={1300}>
+                        <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-slate-300" aria-hidden="true" />
+                        <div className="grid gap-1 pb-[env(safe-area-inset-bottom)]">
+                          {menuItems.map((item) => (
+                            <Button key={item.key} type="text" icon={item.icon} danger={item.danger}
+                              className="!h-auto !min-h-11 !justify-start !whitespace-normal !text-start"
+                              onClick={() => chooseAction(item.key)}>{item.label}</Button>
+                          ))}
+                        </div>
+                      </Drawer>
+                    </>
+                  ) : (
+                    <Dropdown trigger={['click']} autoAdjustOverflow open={menuId === comment.id}
+                      onOpenChange={(open) => setMenuId(open ? comment.id : null)}
+                      menu={{ items: menuItems, onClick: ({ key }) => chooseAction(key) }}>
+                      {menuButton}
+                    </Dropdown>
+                  )
                 )}
 
                 {comment.ownedByMe && (
@@ -482,7 +521,7 @@ function CommentNode({
                 <span>
                   {ts.replyingToLabel}{' '}
                   <strong className="font-semibold text-slate-900">
-                    @{replyTarget.authorUsername}
+                    {commentName(replyTarget.authorUsername, language)}
                   </strong>
                 </span>
               </div>
@@ -558,10 +597,11 @@ function CommentNode({
                   comment={reply}
                   depth={depth + 1}
                   onBlock={onBlock}
+                  menuId={menuId}
+                  setMenuId={setMenuId}
                   onReport={onReport}
                   language={language}
                   isAuthenticated={isAuthenticated}
-                  currentUsername={currentUsername}
                   currentUserAvatarObjectUrl={currentUserAvatarObjectUrl}
                   socialState={socialState}
                   replyTextAreaRef={replyTextAreaRef}
@@ -610,8 +650,10 @@ export function ProductCommentsSection({
   const ts = translations[language].productSocial;
   const tc = translations[language].catalog;
   const canPersonalBlock = isAuthenticated && currentUserProfile?.role !== 'ADMIN';
-  const [personalBlock, setPersonalBlock] = useState<{ commentId?: string } | null>(null);
-  const [reportTarget, setReportTarget] = useState<{ commentId: string; kind: ReportTargetKind } | null>(null);
+  const [menuId, setMenuId] = useState<string | null>(null);
+  useCommentOverlayBack(Boolean(menuId), () => setMenuId(null));
+  const [personalBlock, setPersonalBlock] = useState<{ comment: ProductComment } | null>(null);
+  const [reportTarget, setReportTarget] = useState<{ comment: ProductComment; kind: ReportTargetKind } | null>(null);
   const [currentUserAvatarObjectUrl, setCurrentUserAvatarObjectUrl] = useState<string | null>(null);
   const avatarBlobUrlRef = useRef<string | null>(null);
   const accessTokenRef = useRef<string | null>(accessToken);
@@ -703,6 +745,7 @@ export function ProductCommentsSection({
   } = socialState;
 
   const rootTextAreaRef = useRef<TextAreaRef | null>(null);
+  useCommentOverlayBack(Boolean(deleteTarget), () => { if (!deletingComment) cancelDeleteComment(); });
   const replyTextAreaRef = useRef<TextAreaRef | null>(null);
 
   const isReplyTargetVisibleInTree = useMemo(() => {
@@ -749,9 +792,9 @@ export function ProductCommentsSection({
       className="bg-white border border-[#e6e4dd] rounded-xl p-5 sm:p-8 space-y-6 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#16a34a]"
     >
       {canPersonalBlock && (
-        <Button type="link" onClick={() => setPersonalBlock({})}>
+        <Link to="/profile?blocked=1" className="inline-flex min-h-10 items-center text-sm font-medium text-green-800">
           {personalBlockCopy[language].list}
-        </Button>
+        </Link>
       )}
       {/* Section Header */}
       <div className="flex flex-wrap items-baseline justify-between gap-2 pb-3 border-b border-[#f2f0ea]">
@@ -908,11 +951,12 @@ export function ProductCommentsSection({
                 key={comment.id}
                 comment={comment}
                 depth={0}
-                onBlock={canPersonalBlock ? (commentId) => setPersonalBlock({ commentId }) : undefined}
+                onBlock={canPersonalBlock ? (comment) => setPersonalBlock({ comment }) : undefined}
+                menuId={menuId}
+                setMenuId={setMenuId}
                 onReport={setReportTarget}
                 language={language}
                 isAuthenticated={isAuthenticated}
-                currentUsername={currentUserProfile?.username ?? null}
                 currentUserAvatarObjectUrl={currentUserAvatarObjectUrl}
                 socialState={socialState}
                 replyTextAreaRef={replyTextAreaRef}
@@ -944,6 +988,9 @@ export function ProductCommentsSection({
       {/* Delete Confirmation Modal */}
       <Modal
         open={Boolean(deleteTarget)}
+        centered
+        keyboard={false}
+        zIndex={1350}
         onCancel={cancelDeleteComment}
         mask={{ closable: !deletingComment }}
         title={<span className="font-semibold text-slate-900">{ts.deleteConfirmTitle}</span>}
@@ -980,7 +1027,9 @@ export function ProductCommentsSection({
       {personalBlock && canPersonalBlock && (
         <PersonalBlockDialog
           language={language}
-          commentId={personalBlock.commentId}
+          commentId={personalBlock.comment.id}
+          target={personalBlock.comment}
+          accessToken={accessToken}
           getBlockedUsers={socialState.getBlockedUsers}
           changeBlock={socialState.changePersonalBlock}
           onClose={() => setPersonalBlock(null)}
@@ -988,11 +1037,12 @@ export function ProductCommentsSection({
       )}
       {reportTarget && isAuthenticated && (
         <CommentReportDialog
-          key={reportTarget.commentId + reportTarget.kind}
+          key={reportTarget.comment.id + reportTarget.kind}
           kind={reportTarget.kind}
+          target={reportTarget.comment}
           language={language}
           onClose={() => setReportTarget(null)}
-          onSubmit={(reason, details) => socialState.reportComment(reportTarget.commentId, reason, details, reportTarget.kind === 'author')}
+          onSubmit={(reason, details) => socialState.reportComment(reportTarget.comment.id, reason, details, reportTarget.kind === 'author')}
         />
       )}
       {isAuthenticated && socialState.termsRequired && (
