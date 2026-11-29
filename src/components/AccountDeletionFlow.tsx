@@ -8,6 +8,9 @@ import { clearPendingCheckoutDraft, useCart } from '../contexts/CartContext';
 
 const text = {
   uz: {
+    confirmTitle: 'Ishonchingiz komilmi?',
+    cancel: 'Bekor qilish',
+    confirmDelete: 'Ha, hisobni o‘chirish',
     title: 'Hisobni o‘chirish',
     progress: 'Tasdiqlash bosqichlari',
     descriptions: ['Quyidagi email o‘chiriladigan hisobga tegishli ekanini tekshiring.', 'Hisobingiz bilan bog‘liq ma’lumotlarga nima bo‘lishini ko‘rib chiqing.', 'Davom etish uchun oqibatlarni tushunganingizni tasdiqlang.', 'Hisobni o‘chirishdan oldin qaroringizni yana bir bor tekshiring.'],
@@ -37,6 +40,9 @@ const text = {
     failed: 'O‘chirish vaqtincha to‘xtadi. Tizim avtomatik qayta urinadi.', done: 'Hisob o‘chirildi.',
   },
   ru: {
+    confirmTitle: 'Вы уверены?',
+    cancel: 'Отмена',
+    confirmDelete: 'Да, удалить аккаунт',
     title: 'Удаление аккаунта',
     progress: 'Этапы подтверждения',
     descriptions: ['Убедитесь, что адрес ниже относится к аккаунту, который вы хотите удалить.', 'Узнайте, что произойдёт с данными вашего аккаунта.', 'Подтвердите, что понимаете последствия удаления.', 'Проверьте своё решение перед окончательным удалением аккаунта.'],
@@ -91,6 +97,8 @@ export function AccountDeletionFlow({ language, request, eligible, accountId, on
   const [status, setStatus] = useState('');
   const [busy, setBusy] = useState(false);
   const pending = useRef(false);
+  const confirmation = useRef<HTMLDialogElement>(null);
+  const openedAt = useRef(0);
   const [error, setError] = useState<'invalid' | 'error'>();
   const t = text[linkLanguage ?? language];
 
@@ -127,7 +135,7 @@ export function AccountDeletionFlow({ language, request, eligible, accountId, on
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (pending.current) return;
+    if (token || pending.current) return;
     pending.current = true;
     setBusy(true);
     setError(undefined);
@@ -143,19 +151,6 @@ export function AccountDeletionFlow({ language, request, eligible, accountId, on
           : await send('request-link', { email }, signal);
         if (!response.ok) throw new Error();
         setSent(true);
-      } else if (step === 3 && confirmed) {
-        const [id, secret] = token.split('.');
-        const response = await send('confirm', { id, secret, confirmed, reason: reason || undefined }, signal);
-        if (response.status === 400) { setError('invalid'); return; }
-        if (!response.ok) throw new Error();
-        const result = await response.json();
-        setReceipt(result.receipt);
-        setToken('');
-        if (accountId && result.accountId === accountId) {
-          clearCart();
-          clearPendingCheckoutDraft();
-          onAccountDeleted?.();
-        }
       }
     } catch {
       setError('error');
@@ -165,6 +160,47 @@ export function AccountDeletionFlow({ language, request, eligible, accountId, on
     }
   }
 
+  function openConfirmation() {
+    if (!token || step !== 3 || !confirmed || pending.current || confirmation.current?.open) return;
+    openedAt.current = performance.now();
+    confirmation.current?.showModal();
+  }
+
+  async function confirmDeletion(clickCount: number) {
+    if (!confirmation.current?.open || clickCount > 1 || performance.now() - openedAt.current < 450
+        || pending.current || !token || step !== 3 || !confirmed) return;
+    pending.current = true;
+    confirmation.current.close();
+    setBusy(true);
+    setError(undefined);
+    try {
+      const signal = AbortSignal.timeout(25000);
+      const [id, secret] = token.split('.');
+      const response = await send('confirm', { id, secret, confirmed, reason: reason || undefined }, signal);
+      if (response.status === 400) { setError('invalid'); return; }
+      if (!response.ok) throw new Error();
+      const result = await response.json();
+      setReceipt(result.receipt);
+      setToken('');
+      if (accountId && result.accountId === accountId) {
+        clearCart();
+        clearPendingCheckoutDraft();
+        onAccountDeleted?.();
+      }
+
+    } catch {
+      setError('error');
+    } finally {
+      pending.current = false;
+      setBusy(false);
+    }
+  }
+
+  useEffect(() => {
+    const close = () => confirmation.current?.close();
+    window.addEventListener('popstate', close);
+    return () => window.removeEventListener('popstate', close);
+  }, []);
   function requestAgain() {
     setToken('');
     setMaskedEmail('');
@@ -227,7 +263,7 @@ export function AccountDeletionFlow({ language, request, eligible, accountId, on
       <div className="deletion-actions"><button type="button" className="deletion-button" onClick={requestAgain}>{t.again}</button></div>
     </div> : !maskedEmail ? <div className="deletion-content deletion-state" role="status">
       <span className="deletion-icon"><LoaderCircle className="deletion-spinner" /></span><h1>{t.checking}</h1>
-    </div> : <form onSubmit={submit} className="deletion-form">
+    </div> : <div className="deletion-form">
       <div className="deletion-content" key={step}>
         <span className="deletion-icon" data-tone={step === 3 ? 'warning' : 'green'}><Icon /></span>
         <div className="deletion-heading" aria-live="polite">
@@ -258,11 +294,25 @@ export function AccountDeletionFlow({ language, request, eligible, accountId, on
           onClick={() => setStep(step - 1)}><ArrowLeft size={17} aria-hidden="true" />{t.back}</button>}
         {step < 3 ? <button type="button" className="deletion-button" disabled={step === 2 && !confirmed}
           onClick={() => setStep(step + 1)}>{t.next}<ArrowRight size={18} aria-hidden="true" /></button>
-          : <button type="submit" className="deletion-button deletion-destructive" disabled={busy || !confirmed}>
+          : <button type="button" className="deletion-button deletion-destructive" disabled={busy || !confirmed} onClick={openConfirmation}>
             {busy ? t.wait : t.remove}<Trash2 size={18} aria-hidden="true" />
           </button>}
       </div>
-    </form>}
+    </div>}
+    <dialog ref={confirmation} className="deletion-dialog" aria-labelledby="deletion-confirm-title"
+      onClick={event => { if (event.target === event.currentTarget) event.currentTarget.close(); }}>
+      <div className="deletion-dialog-content">
+        <h2 id="deletion-confirm-title">{t.confirmTitle}</h2>
+        <p>{t.final}</p>
+        <div className="deletion-dialog-actions">
+          <button type="button" autoFocus className="deletion-button deletion-secondary"
+            onClick={() => confirmation.current?.close()}>{t.cancel}</button>
+          <button type="button" className="deletion-button deletion-destructive"
+            onKeyDown={event => { if (event.key === 'Enter') event.preventDefault(); }}
+            onClick={event => void confirmDeletion(event.detail)}>{t.confirmDelete}</button>
+        </div>
+      </div>
+    </dialog>
     <footer className="deletion-footer">
       <Link to="/privacy-policy">{t.privacy}</Link>
       <a href="mailto:ziyatovzafar98@gmail.com"><Mail size={15} aria-hidden="true" />{t.help}</a>

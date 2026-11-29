@@ -106,3 +106,10 @@
 @media (prefers-reduced-motion: reduce) {
   .deletion-content, .deletion-spinner { animation: none; }
 }
+
+.deletion-dialog { width: min(440px, calc(100% - 32px)); margin: auto; padding: 0; border: 1px solid #e2d7ec; border-radius: 18px; background: white; color: #14291f; }
+.deletion-dialog::backdrop { background: #19102299; }
+.deletion-dialog-content { display: grid; gap: 14px; padding: 22px; }
+.deletion-dialog-content h2 { font-size: 22px; font-weight: 750; }
+.deletion-dialog-content p { color: #40574a; font-size: 14px; }
+.deletion-dialog-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
