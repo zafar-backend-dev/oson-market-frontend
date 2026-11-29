@@ -1,13 +1,13 @@
+import { SmartCatalogSearch } from './SmartCatalogSearch';
 import { NewProductBadge } from './NewProductBadge';
 import { brandBannerUrl, useBrandingVersions } from '../services/brandingVersions';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, App as AntApp, Button, Empty, Input, Skeleton } from 'antd';
+import { Alert, App as AntApp, Button, Empty, Skeleton } from 'antd';
 import {
   Heart,
   Layers,
   MessageSquare,
   RefreshCw,
-  Search,
   ShoppingCart,
 } from 'lucide-react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
@@ -35,12 +35,10 @@ import { CatalogCategoryBar } from './CatalogCategoryBar';
 import { CatalogVariantModal } from './CatalogVariantModal';
 import { GuestAuthModal } from './GuestAuthModal';
 import { SiteFooter } from './SiteFooter';
-import { SiteLogo } from './SiteLogo';
 import { StoreHeader } from './StoreHeader';
 import { SwipeableProductGallery } from './SwipeableProductGallery';
 import { VariantPriceDisplay } from './VariantPriceDisplay';
 
-const STOREFRONT_HERO_IMAGE = '/src/assets/images/oson_market_brand_1795278421395.jpg';
 
 interface CatalogPageProps {
   language: Language;
@@ -506,21 +504,7 @@ export function CatalogPage({
     return [];
   }, [activeCategory, activeCategoryPath, nonEmptyCategoryById]);
 
-  const filteredProducts = useMemo(() => {
-    const pool = index.products;
-    const q = searchQuery.trim().toLowerCase();
-    if (!q) return pool;
-
-    return pool.filter(({ product, categoryNames }) => {
-      if (product.title?.toLowerCase().includes(q)) return true;
-      if (product.slug?.toLowerCase().includes(q)) return true;
-      if (product.shortDescription?.toLowerCase().includes(q)) return true;
-      if (product.brand?.name?.toLowerCase().includes(q)) return true;
-      if (categoryNames.some((name) => name.toLowerCase().includes(q))) return true;
-      if (product.variants.some((variant) => variant.sku.toLowerCase().includes(q))) return true;
-      return false;
-    });
-  }, [index.products, searchQuery]);
+  const filteredProducts = index.products;
 
   const productSections = useMemo(() => {
     const productsByCategory = new Map<string, typeof filteredProducts>();
@@ -682,8 +666,8 @@ export function CatalogPage({
       />
 
       <main className="flex-1 w-full max-w-[1480px] mx-auto px-3 sm:px-6 lg:px-8 py-3 sm:py-5 space-y-3.5 sm:space-y-5 [overflow-anchor:none]">
-        {/* Compact Storefront Search & Slim Banner */}
-        <section className="bg-white border border-[#e6e4dd] rounded-xl p-3.5 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-3.5 md:gap-6">
+        {/* Storefront Search */}
+        <section className="bg-white border border-[#e6e4dd] rounded-xl p-3.5 sm:p-5">
           <div className="flex-1 min-w-0 space-y-2.5">
             <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
               <h1 className="text-lg sm:text-2xl font-bold tracking-tight text-slate-900 font-display">
@@ -703,35 +687,25 @@ export function CatalogPage({
               )}
             </div>
 
-            <Input
-              size="large"
-              allowClear
-              value={searchQuery}
-              onChange={(e) => { setVisibleCategoryId(null); setSearchQuery(e.target.value); }}
-              prefix={<Search className="w-4 h-4 text-slate-400 mr-1" />}
-              placeholder={tc.searchPlaceholder}
-              className="w-full"
-            />
+            <SmartCatalogSearch language={language} value={searchQuery}
+                onChange={(value) => { setVisibleCategoryId(null); setSearchQuery(value); }} placeholder={tc.searchPlaceholder} />
           </div>
 
-          {/* Slim Desktop Accent Visual (omitted on mobile so search + categories + first product row fit immediately) */}
-          <div className={bannerVersion ? "w-full aspect-[1024/500] md:w-56 lg:w-64 md:h-24 rounded-lg overflow-hidden shrink-0 bg-white dark:bg-slate-900" : "hidden md:block w-56 lg:w-64 h-24 rounded-lg overflow-hidden bg-[#f7f6f2] border border-[#e6e4dd] shrink-0"}>
-            {failedBanner !== (bannerVersion ?? "") ? (
-              <img
-                src={bannerVersion ? brandBannerUrl(bannerVersion) : STOREFRONT_HERO_IMAGE}
-                alt={t.heroImageAlt}
-                referrerPolicy="no-referrer"
-                onError={() => setFailedBanner(bannerVersion ?? "")}
-                className={bannerVersion ? "w-full h-full object-contain" : "w-full h-full object-cover"}
-              />
-            ) : (
-              <div className="w-full h-full flex items-center justify-center p-3">
-                <SiteLogo language={language} size="md" />
-              </div>
-            )}
-          </div>
         </section>
 
+        {!searchQuery.trim() && bannerVersion && failedBanner !== bannerVersion && (
+          <section aria-label={t.heroImageAlt} className="w-full overflow-hidden rounded-xl">
+            <img
+              key={bannerVersion}
+              src={brandBannerUrl(bannerVersion)}
+              alt={t.heroImageAlt}
+              onError={() => setFailedBanner(bannerVersion)}
+              className="block h-auto max-h-[340px] w-full object-contain xl:max-h-[420px]"
+            />
+          </section>
+        )}
+
+        {!searchQuery.trim() && <>
         {/* Non-Empty Category Navigation Bar */}
         <div ref={categoryNavRef} className="sticky z-20">
           <CatalogCategoryBar
@@ -850,6 +824,7 @@ export function CatalogPage({
             ))}
           </div>
         ) : null}
+        </>}
       </main>
 
       <CatalogVariantModal

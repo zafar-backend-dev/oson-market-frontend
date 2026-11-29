@@ -1,3 +1,4 @@
+import { AdminNewProductBadge } from './AdminNewProductBadge';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Alert,
@@ -578,6 +579,7 @@ export function AdminProductsPage({
       />
 
       <main className="flex-1 w-full max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-5">
+        {isAdmin && <AdminNewProductBadge language={language} />}
         {verifyingProfile ? (
           <div className="bg-white border border-[#e6e4dd] rounded-xl p-6 sm:p-8 space-y-5">
             <div className="flex items-center gap-3">

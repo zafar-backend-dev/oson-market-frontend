@@ -9,6 +9,10 @@ import {
   ChevronDown,
   ClipboardList,
   Download,
+  DatabaseBackup,
+  Scale,
+  Smartphone,
+  UserRoundX,
   FileText,
   FolderTree,
   Image as ImageIcon,
@@ -591,21 +595,21 @@ export function StoreHeader({
         {
           key: 'admin-backups', path: '/admin/backups',
           label: language === 'ru' ? 'Защита данных' : 'Ma’lumotlar himoyasi',
-          icon: <Download className="size-4 shrink-0" />,
+          icon: <DatabaseBackup className="size-4 shrink-0" />,
           active: cleanPath === '/admin/backups',
         },
         {
           key: 'admin-legal', path: '/admin/legal',
       label: language === 'ru' ? 'Правовые документы' : 'Huquqiy hujjatlar',
-      icon: <Download className="size-4 shrink-0" />, active: cleanPath === '/admin/legal',
+      icon: <Scale className="size-4 shrink-0" />, active: cleanPath === '/admin/legal',
     }, ...(!Capacitor.isNativePlatform() ? [{
       key: 'admin-deleted-accounts', path: '/admin/deleted-accounts',
       label: language === 'ru' ? 'Удалённые аккаунты' : 'O‘chirilgan hisoblar',
-      icon: <Download className="size-4 shrink-0" />, active: cleanPath === '/admin/deleted-accounts',
+      icon: <UserRoundX className="size-4 shrink-0" />, active: cleanPath === '/admin/deleted-accounts',
     }] : []), {
       key: 'admin-android-release', path: '/admin/android-release',
           label: language === 'ru' ? 'Обновления Android' : 'Android yangilanishlari',
-          icon: <Download className="size-4 shrink-0" />, active: cleanPath === '/admin/android-release',
+          icon: <Smartphone className="size-4 shrink-0" />, active: cleanPath === '/admin/android-release',
         },
         {
           key: 'admin-about',
@@ -673,8 +677,7 @@ export function StoreHeader({
         >
           <SiteLogo
             language={language}
-            size="md"
-            imgClassName="max-w-[120px] sm:max-w-[160px]"
+            size="header"
           />
         </button>
 

@@ -4,7 +4,7 @@ import { useSiteLogo } from '../contexts/SiteLogoContext';
 import { translations } from '../i18n/translations';
 import type { Language } from '../types/auth';
 
-export type SiteLogoSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl';
+export type SiteLogoSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl' | 'header';
 
 interface SiteLogoProps {
   language: Language;
@@ -17,6 +17,7 @@ interface SiteLogoProps {
 }
 
 const IMG_SIZE_CLASSES: Record<SiteLogoSize, string> = {
+  header: 'h-11 max-w-[124px] sm:h-12 sm:max-w-[185px] lg:h-14 lg:max-w-[210px]',
   xs: 'h-6 max-w-[110px]',
   sm: 'h-7 max-w-[130px]',
   md: 'h-8 sm:h-9 max-w-[160px]',
@@ -25,6 +26,7 @@ const IMG_SIZE_CLASSES: Record<SiteLogoSize, string> = {
 };
 
 const FALLBACK_TEXT_CLASSES: Record<SiteLogoSize, string> = {
+  header: 'text-base font-bold whitespace-nowrap',
   xs: 'text-xs font-bold text-slate-900 font-display whitespace-nowrap',
   sm: 'text-sm sm:text-base font-bold text-slate-900 font-display whitespace-nowrap',
   md: 'text-sm sm:text-lg font-bold tracking-tight text-slate-900 font-display whitespace-nowrap',
@@ -33,6 +35,7 @@ const FALLBACK_TEXT_CLASSES: Record<SiteLogoSize, string> = {
 };
 
 const FALLBACK_BADGE_CLASSES: Record<SiteLogoSize, string> = {
+  header: 'w-9 h-9 rounded-lg',
   xs: 'w-6 h-6 rounded-md',
   sm: 'w-7 h-7 rounded-md',
   md: 'w-8 h-8 sm:w-9 sm:h-9 rounded-lg',
@@ -41,6 +44,7 @@ const FALLBACK_BADGE_CLASSES: Record<SiteLogoSize, string> = {
 };
 
 const FALLBACK_ICON_CLASSES: Record<SiteLogoSize, string> = {
+  header: 'w-4 h-4',
   xs: 'w-3.5 h-3.5',
   sm: 'w-3.5 h-3.5',
   md: 'w-4 h-4',
