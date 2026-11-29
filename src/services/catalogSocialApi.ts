@@ -167,7 +167,36 @@ function normalizeCommentPage(pageRes: ProductCommentPageResponse): ProductComme
   };
 }
 
+export type CommentReportReason =
+  'SPAM' | 'INSULT' | 'INAPPROPRIATE' | 'MISINFORMATION' | 'PERSONAL_DATA' | 'OTHER';
+
+export interface PersonallyBlockedUser {
+  id: string;
+  username: string | null;
+}
+
 export const catalogSocialApi = {
+  blockAuthor(productId: string, commentId: string, language: Language, accessToken: string) {
+    return requestProductSocialApi<void>(
+      `/api/catalog/products/${encodeURIComponent(productId)}/comments/${encodeURIComponent(commentId)}/block-author`,
+      { method: 'PUT', language, accessToken },
+    );
+  },
+  blockedUsers(language: Language, accessToken: string) {
+    return requestProductSocialApi<PersonallyBlockedUser[]>('/api/profile/personal-blocks',
+      { method: 'GET', language, accessToken });
+  },
+  unblockUser(userId: string, language: Language, accessToken: string) {
+    return requestProductSocialApi<void>(`/api/profile/personal-blocks/${encodeURIComponent(userId)}`,
+      { method: 'DELETE', language, accessToken });
+  },
+  reportComment(productId: string, commentId: string, reason: CommentReportReason,
+    details: string, language: Language, accessToken: string, reportAuthor: boolean): Promise<void> {
+    return requestProductSocialApi<void>(
+      `/api/catalog/products/${encodeURIComponent(productId)}/comments/${encodeURIComponent(commentId)}/${reportAuthor ? 'report-author' : 'report'}`,
+      { method: 'POST', language, accessToken, body: { reason, details: details.trim() || undefined } },
+    );
+  },
   getProductSocial(
     productId: string,
     language: Language = 'uz',

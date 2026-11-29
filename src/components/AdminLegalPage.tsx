@@ -1,3 +1,4 @@
+import { ugcTermsDraft } from './ugcTermsDraft';
 import { LegalMarkdown } from './LegalMarkdown';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { Language } from '../types/auth';
@@ -167,6 +168,15 @@ export function AdminLegalPage({ language, request }: { language: Language; requ
       <label className="grid gap-1">{ru ? 'Новая версия' : 'Yangi versiya'}
         <input className="rounded border p-2" value={version} onChange={e => setVersion(e.target.value)} maxLength={40} pattern={'[A-Za-z0-9._\\-]{1,40}'} required />
       </label>
+        {kind === 'terms' && <button type="button" disabled={busy || loadingCurrent}
+          className="mb-2 w-fit rounded border border-slate-300 px-3 py-2"
+          onClick={() => {
+            dirty.current = true;
+            setContentUz((text) => text.includes(ugcTermsDraft.uz) ? text : [text.trim(), ugcTermsDraft.uz].filter(Boolean).join('\n\n'));
+            setContentRu((text) => text.includes(ugcTermsDraft.ru) ? text : [text.trim(), ugcTermsDraft.ru].filter(Boolean).join('\n\n'));
+          }}>
+          {ru ? 'Добавить проект правил для комментариев' : 'Izoh qoidalari loyihasini qo‘shish'}
+        </button>}
       <label className="grid gap-1">{ru ? 'Текст на узбекском' : 'O‘zbekcha matn'}
         <textarea className="rounded border p-2" rows={7} value={contentUz} disabled={busy || loadingCurrent} onChange={e => { dirty.current = true; setContentUz(e.target.value); }} maxLength={30000} required />
       </label>

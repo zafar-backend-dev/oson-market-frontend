@@ -117,6 +117,7 @@ export interface ProductComment {
   likedByMe: boolean;
   replyCount: number;
   ownedByMe: boolean;
+  replyRestricted?: boolean;
 }
 
 export interface CatalogPageMetadata {

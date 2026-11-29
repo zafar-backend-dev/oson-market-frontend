@@ -35,6 +35,7 @@ import { useCart } from '../contexts/CartContext';
 import { useNotifications } from '../contexts/NotificationContext';
 import { translations } from '../i18n/translations';
 import type { Language, UserProfile } from '../types/auth';
+import { moderationChanged, moderationRequest } from '../services/adminModerationApi';
 import { LanguageSelector } from './LanguageSelector';
 import { SiteLogo } from './SiteLogo';
 
@@ -408,6 +409,30 @@ export function StoreHeader({
 
   const isAdmin = profile?.role === 'ADMIN';
   const showAdminSubHeader = Boolean(isAdmin);
+  const showModeration = isAdmin && !Capacitor.isNativePlatform();
+  const [newReports, setNewReports] = useState<number>();
+
+  useEffect(() => {
+    if (!showModeration) return;
+    let controller: AbortController | undefined;
+    const refresh = () => {
+      controller?.abort();
+      const request = new AbortController();
+      controller = request;
+      void moderationRequest<{ count: number }>(language, '/new-count', { signal: request.signal }).then(
+        ({ count }) => { if (!request.signal.aborted) setNewReports(count); },
+        () => { if (!request.signal.aborted) setNewReports(undefined); },
+      );
+    };
+    refresh();
+    const timer = window.setInterval(refresh, 60000);
+    window.addEventListener(moderationChanged, refresh);
+    return () => {
+      controller?.abort();
+      window.clearInterval(timer);
+      window.removeEventListener(moderationChanged, refresh);
+    };
+  }, [language, showModeration]);
 
   const displayName = profile
     ? profile.firstName || profile.lastName
@@ -578,6 +603,13 @@ export function StoreHeader({
           icon: <Users className="w-4 h-4 shrink-0" />,
           active: cleanPath === '/admin/users',
         },
+        ...(showModeration ? [{
+          key: 'admin-moderation',
+          path: '/admin/moderation',
+          label: (language === 'ru' ? 'Жалобы' : 'Shikoyatlar') + (newReports === undefined ? '' : ' (' + newReports + ')'),
+          icon: <ShieldCheck className="w-4 h-4 shrink-0" />,
+          active: cleanPath === '/admin/moderation',
+        }] : []),
         {
           key: 'admin-telegram-recipients',
           path: '/admin/orders/telegram-recipients',

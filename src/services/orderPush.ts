@@ -4,7 +4,7 @@ import { PushNotifications } from '@capacitor/push-notifications';
 import { API_BASE_URL } from '../constants';
 import type { Language } from '../types/auth';
 import { getOrderStatusLabel } from '../utils/orderStatus';
-import { enableOrderAlerts, showChatAlert, showOrderAlert } from './orderAlerts';
+import { enableOrderAlerts, showChatAlert, showOrderAlert, showSystemMessageAlert } from './orderAlerts';
 
 const DEVICE_KEY = 'oson_market_order_push_token';
 const deviceUrl = `${API_BASE_URL}/api/orders/notifications/device`;
@@ -32,6 +32,11 @@ export function startOrderPush(language: Language, accessToken: () => string | n
     }),
     PushNotifications.addListener('pushNotificationReceived', ({ data }) => {
       if (!active || !accessToken()) return;
+      if (data?.type === 'SYSTEM_MESSAGE') {
+        window.dispatchEvent(new Event('oson-system-message-push'));
+        void showSystemMessageAlert(language).catch(() => {});
+        return;
+      }
       if (data?.type === 'CHAT_MESSAGE' && typeof data.messageId === 'string' && /^[1-9]\d*$/.test(data.messageId)) {
         void showChatAlert(data.messageId, language).catch(() => {});
         return;

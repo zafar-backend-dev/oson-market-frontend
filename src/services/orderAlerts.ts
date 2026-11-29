@@ -80,6 +80,7 @@ export function watchOrderAlertTaps(openPath: (path: string) => void): () => voi
       openPath(data.target);
       return;
     }
+    if (data.type === 'SYSTEM_MESSAGE') { openPath('/chat?system=1'); return; }
     if (data.type === 'CHAT_MESSAGE' && typeof data.messageId === 'string' && /^[1-9]\d*$/.test(data.messageId)) {
       openPath('/chat');
     } else if (typeof data.orderId === 'string' && ORDER_ID_PATTERN.test(data.orderId)) {
@@ -99,6 +100,11 @@ export function watchOrderAlertTaps(openPath: (path: string) => void): () => voi
   };
 }
 
+export function showSystemMessageAlert(language: Language) {
+  return showAlert('oson_chat_messages', language === 'ru' ? 'У вас новое системное сообщение.' : 'Sizga yangi tizim xabari yuborildi.',
+    { type: 'SYSTEM_MESSAGE' }, 'system-' + Date.now());
+}
+
 export function showPromotionAlert(id: string, title: string, body: string, target: string) {
   return showAlert('oson_promotions', body, { type: 'PROMOTION', target }, 'promo-' + id, title);
 }
@@ -106,7 +112,7 @@ export function showPromotionAlert(id: string, title: string, body: string, targ
 export async function clearAccountAlerts(): Promise<void> {
   shownNotifications.clear();
   if (!Capacitor.isNativePlatform()) return;
-  const isAccountAlert = (extra?: Record<string, unknown>) => Boolean(extra?.orderId || extra?.type === 'CHAT_MESSAGE');
+  const isAccountAlert = (extra?: Record<string, unknown>) => Boolean(extra?.orderId || extra?.type === 'CHAT_MESSAGE' || extra?.type === 'SYSTEM_MESSAGE');
   const delivered = await LocalNotifications.getDeliveredNotifications();
   const notifications = delivered.notifications.filter(item => isAccountAlert(item.extra));
   if (notifications.length) await LocalNotifications.removeDeliveredNotifications({ notifications });

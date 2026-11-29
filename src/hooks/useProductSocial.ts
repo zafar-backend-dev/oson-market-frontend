@@ -1,9 +1,10 @@
+import { fetchWithSessionRefresh } from '../services/sessionManager';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { App as AntApp } from 'antd';
 import { useProductSocialCache } from '../contexts/ProductSocialCacheContext';
 import { translations } from '../i18n/translations';
 import { AuthApiError } from '../services/apiError';
-import { catalogSocialApi } from '../services/catalogSocialApi';
+import { catalogSocialApi, type CommentReportReason } from '../services/catalogSocialApi';
 import { sessionManager } from '../services/sessionManager';
 import type { Language } from '../types/auth';
 import type {
@@ -177,6 +178,7 @@ export function useProductSocial({
   const [deleteTarget, setDeleteTarget] = useState<DeleteTargetState | null>(null);
   const [deletingComment, setDeletingComment] = useState(false);
 
+  const [termsRequired, setTermsRequired] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [restoredNotice, setRestoredNotice] = useState<string | null>(null);
   const [focusRequest, setFocusRequest] = useState<{
@@ -589,6 +591,11 @@ export function useProductSocial({
         return;
       }
 
+      if (error.code === 'legal.terms.required') {
+        setTermsRequired(true);
+        return;
+      }
+
       if (error.status === 403) {
         setActionError(error.message);
         return;
@@ -895,6 +902,14 @@ export function useProductSocial({
         return next;
       });
     } catch (error) {
+      if (error instanceof AuthApiError && error.code === 'social.reply.restricted') {
+        if (activeProductIdRef.current !== pid) return;
+        setActionError(error.message);
+        setReplyTarget(null);
+        setThreadsByParentId((prev) => mapCommentInThreads(prev, target.commentId,
+          (item) => ({ ...item, replyRestricted: true })));
+        return;
+      }
       await handleMutationError(error, {
         authAction: 'reply',
         targetCommentId: target.commentId,
@@ -1144,6 +1159,12 @@ export function useProductSocial({
 
   const clearFocusRequest = useCallback(() => setFocusRequest(null), []);
 
+  const getBlockedUsers = useCallback(() => {
+    const token = getEffectiveAccessToken();
+    if (!isAuthenticated || !token) return Promise.reject(new Error('Authentication required'));
+    return catalogSocialApi.blockedUsers(language, token);
+  }, [getEffectiveAccessToken, isAuthenticated, language]);
+
   return {
     social,
     socialLoading,
@@ -1190,7 +1211,33 @@ export function useProductSocial({
     startEditComment,
     cancelEditComment,
     submitEditComment,
+    termsRequired,
+    closeTerms: () => setTermsRequired(false),
+    acceptTerms: (revisionId: string) => fetchWithSessionRefresh('/api/profile/legal/terms/accept', {
+      method: 'POST', accessToken: getEffectiveAccessToken() ?? undefined, language,
+      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ revisionId, accepted: true }),
+    }),
     requestDeleteComment,
+    getBlockedUsers,
+    changePersonalBlock: async (id: string, action: 'block' | 'unblock') => {
+      const token = getEffectiveAccessToken();
+      if (!isAuthenticated || !token || !productId) throw new Error('Authentication required');
+      if (action === 'block') await catalogSocialApi.blockAuthor(productId, id, language, token);
+      else await catalogSocialApi.unblockUser(id, language, token);
+      if (activeProductIdRef.current !== productId || getEffectiveAccessToken() === null) return;
+      const generation = ++requestGenerationRef.current;
+      setThreadsByParentId({ [ROOT_THREAD_KEY]: createEmptyThreadState(true) });
+      await Promise.all([
+        loadRootComments(0, false),
+        refreshSocialSummary(productId, getEffectiveAccessToken(), generation),
+      ]);
+    },
+    reportComment: async (commentId: string, reason: CommentReportReason, details: string, reportAuthor: boolean) => {
+      const token = getEffectiveAccessToken();
+      if (!productId || !token || !isAuthenticated) return false;
+      await catalogSocialApi.reportComment(productId, commentId, reason, details, language, token, reportAuthor);
+      return true;
+    },
     cancelDeleteComment,
     confirmDeleteComment,
     toggleRepliesVisibility,

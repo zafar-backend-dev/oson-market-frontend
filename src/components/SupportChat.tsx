@@ -13,6 +13,8 @@ import type { Language } from '../types/auth';
 
 type Props = {
   admin?: boolean;
+  active?: boolean;
+  onSystemChanged?: () => void;
   onBack?: () => void;
   actorId: string;
   token: string;
@@ -287,7 +289,7 @@ function Media({ message, request, language }: Pick<Props, 'request' | 'language
   </div>;
 }
 
-export function SupportChat({ admin = false, onBack, actorId, token, language, request }: Props) {
+export function SupportChat({ admin = false, active: visible = true, onSystemChanged, onBack, actorId, token, language, request }: Props) {
   const t = copy[language];
   const labels = language === 'ru'
     ? { reply: 'Ответить', react: 'Реакция', remove: 'Удалить', deleted: 'Сообщение удалено',
@@ -481,11 +483,15 @@ export function SupportChat({ admin = false, onBack, actorId, token, language, r
         if (!alive) return;
         const event = JSON.parse(data);
         switch (event.type) {
+          case 'SYSTEM_MESSAGES_CHANGED':
+            onSystemChanged?.();
+            break;
           case 'READY':
             window.clearTimeout(handshake);
             setConnectionFailed(false);
             delay = 1000;
             setReady(true);
+            onSystemChanged?.();
             if (admin) frame('CONVERSATIONS');
             if (!admin || userId) frame('HISTORY', { requestId: 'latest' });
             if (pendingText.current) frame('SEND_TEXT', pendingText.current);
@@ -625,14 +631,14 @@ export function SupportChat({ admin = false, onBack, actorId, token, language, r
 
   useEffect(() => {
     function markRead() {
-      if (!ready || document.visibilityState !== 'visible') return;
+      if (!visible || !ready || document.visibilityState !== 'visible') return;
       const latest = messages.slice().reverse().find(message => message.senderAdmin !== admin && !message.readAt && !message.deleted);
       if (latest && latest.id > seen.current && frame('MARK_READ', { throughId: latest.id })) seen.current = latest.id;
     }
     markRead();
     document.addEventListener('visibilitychange', markRead);
     return () => document.removeEventListener('visibilitychange', markRead);
-  }, [messages, ready, admin, userId]);
+  }, [messages, ready, admin, userId, visible]);
 
   useEffect(() => {
     if (!jumpToId) return;
@@ -849,7 +855,9 @@ export function SupportChat({ admin = false, onBack, actorId, token, language, r
   const actionButton = 'min-h-11 rounded-xl bg-green-700 px-4 text-white disabled:opacity-40';
   const fullScreen = Boolean(onBack);
   return <main className={fullScreen
-    ? 'flex h-[calc(100dvh-4rem-env(safe-area-inset-bottom))] flex-col overflow-hidden bg-white pt-[env(safe-area-inset-top)]'
+    ? (onSystemChanged
+      ? 'flex h-[calc(100dvh-4rem-52px-env(safe-area-inset-top)-env(safe-area-inset-bottom))] flex-col overflow-hidden bg-white'
+      : 'flex h-[calc(100dvh-4rem-env(safe-area-inset-bottom))] flex-col overflow-hidden bg-white pt-[env(safe-area-inset-top)]')
     : 'mx-auto max-w-6xl px-3 py-4 sm:px-6 sm:py-7'}>
     <div className={fullScreen ? 'flex min-h-0 flex-1 flex-col' :
       `grid overflow-hidden rounded-2xl border border-slate-200 bg-white ${admin ? 'md:grid-cols-[18rem_1fr]' : ''}`}>
