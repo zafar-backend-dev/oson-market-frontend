@@ -480,6 +480,7 @@ export function CatalogProductDetailPage({
               {/* Left: Gallery (Swipeable on mobile + arrows/keyboard/thumbnails on desktop) */}
               <div className="md:col-span-6 space-y-3 md:sticky md:top-24">
                 <SwipeableProductGallery
+                  priority
                   images={galleryImages}
                   alt={displayTitle}
                   emptyLabel={tc.noImageLabel}

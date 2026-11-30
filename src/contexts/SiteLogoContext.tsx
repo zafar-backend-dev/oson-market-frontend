@@ -34,7 +34,7 @@ function syncDocumentFavicon(href: string): void {
       document.head.appendChild(link);
     }
     link.setAttribute('data-oson-site-logo', 'true');
-    link.type = 'image/png';
+    link.removeAttribute('type');
     link.href = href;
   };
 
@@ -49,7 +49,7 @@ export function SiteLogoProvider({ children }: { children: ReactNode }) {
     ? (Date.parse(remoteVersion) >= Date.parse(localVersion) ? remoteVersion : localVersion)
     : remoteVersion ?? localVersion;
 
-  const logoUrl = useMemo(() => buildSiteLogoUrl(logoVersion), [logoVersion]);
+  const logoUrl = useMemo(() => buildSiteLogoUrl(logoVersion, true), [logoVersion]);
 
   useEffect(() => {
     syncDocumentFavicon(logoUrl);

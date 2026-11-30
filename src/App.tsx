@@ -637,6 +637,12 @@ function OsonMarketShell({ language, onUpdateLanguage }: OsonMarketShellProps) {
 
   const requestAndroidRelease = useCallback((method: 'GET' | 'PUT' | 'POST', path: string, body?: string, signal?: AbortSignal) =>
     fetchWithSessionRefresh(path, { method, body, signal, language, accessToken: session?.accessToken, credentials: 'omit', headers: body ? { 'Content-Type': 'application/json' } : undefined }), [language, session?.accessToken]);
+  const requestCustomerChat = useCallback((path: string, init?: RequestInit) =>
+    fetchWithSessionRefresh(path, {
+      method: init?.method === 'POST' ? 'POST' : 'GET',
+      language, accessToken: session?.accessToken, body: init?.body ?? undefined,
+      signal: init?.signal ?? undefined, credentials: 'omit',
+    }), [language, session?.accessToken]);
   const isAuthenticated = Boolean(session && profile);
   const showBottomNav = Capacitor.isNativePlatform() && profile?.role !== 'ADMIN'
     && !location.pathname.startsWith('/auth/') && location.pathname !== '/delete-account';
@@ -867,16 +873,11 @@ function OsonMarketShell({ language, onUpdateLanguage }: OsonMarketShellProps) {
               )
             }
           />
-          <Route path="/chat" element={profile.role !== 'ADMIN' ? <>
-            {!Capacitor.isNativePlatform() && <StoreHeader language={language} profile={profile} profileComplete={isProfileComplete(profile)}
-              onLanguageChange={handleLanguageChange} onLogout={handleLogout} />}
-            <CustomerChat key={profile.id + language} onBack={Capacitor.isNativePlatform()
-              ? () => window.history.state?.idx > 0 ? navigate(-1) : navigate('/', { replace: true })
-              : undefined}
-              actorId={profile.id} language={language} token={session.accessToken} request={(path, init) =>
-              fetchWithSessionRefresh(path, { method: init?.method === 'POST' ? 'POST' : 'GET',
-                language, accessToken: session.accessToken, body: init?.body ?? undefined, credentials: 'omit' })} />
-          </> : <Navigate to="/" replace />} />
+          <Route path="/chat" element={profile.role !== 'ADMIN' ?
+            <CustomerChat key={profile.id + language}
+              onBack={() => window.history.state?.idx > 0 ? navigate(-1) : navigate('/', { replace: true })}
+              actorId={profile.id} language={language} token={session.accessToken} request={requestCustomerChat} />
+          : <Navigate to="/" replace />} />
           <Route path="/admin/backups" element={profile.role === 'ADMIN' ? <><StoreHeader language={language} profile={profile} profileComplete={isProfileComplete(profile)} onLanguageChange={handleLanguageChange} onLogout={handleLogout} /><AdminBackupPage language={language} request={requestAndroidRelease} /></> : <Navigate to="/" replace />} />
           <Route path="/admin/legal" element={profile.role === 'ADMIN' ? <><StoreHeader language={language} profile={profile} profileComplete={isProfileComplete(profile)} onLanguageChange={handleLanguageChange} onLogout={handleLogout} /><AdminLegalPage language={language} request={requestAndroidRelease} /></> : <Navigate to="/" replace />} />
           <Route path="/admin/moderation" element={!Capacitor.isNativePlatform() && profile.role === 'ADMIN' ? <><StoreHeader language={language} profile={profile} profileComplete={isProfileComplete(profile)} onLanguageChange={handleLanguageChange} onLogout={handleLogout} /><AdminModerationPage language={language} /></> : <Navigate to="/" replace />} />

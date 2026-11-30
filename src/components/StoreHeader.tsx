@@ -524,7 +524,7 @@ export function StoreHeader({
         ];
 
   const chatLabel = Capacitor.isNativePlatform() ? (language === 'ru' ? 'Чат' : 'Chat')
-    : (language === 'ru' ? 'Чат с администратором' : 'Admin bilan chat');
+    : (language === 'ru' ? 'Чат' : 'Chat');
   if (profile && !isAdmin) {
     primaryNavItems.splice(1, 0, {
       key: 'support-chat',

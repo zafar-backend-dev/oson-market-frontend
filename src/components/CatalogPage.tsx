@@ -347,7 +347,9 @@ export function CatalogPage({
   const [loading, setLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
-  const { bannerVersion } = useBrandingVersions();
+  const branding = useBrandingVersions();
+  const bannerVersion = language === 'ru' ? branding.bannerRuVersion : branding.bannerVersion;
+  const bannerUrl = bannerVersion ? brandBannerUrl(bannerVersion, language) : null;
   const [failedBanner, setFailedBanner] = useState<string>();
 
   const [authModalOpen, setAuthModalOpen] = useState(false);
@@ -693,14 +695,15 @@ export function CatalogPage({
 
         </section>
 
-        {!searchQuery.trim() && bannerVersion && failedBanner !== bannerVersion && (
-          <section aria-label={t.heroImageAlt} className="w-full overflow-hidden rounded-xl">
+        {!searchQuery.trim() && bannerUrl && failedBanner !== bannerUrl && (
+          <section aria-label={t.heroImageAlt} className="aspect-[1024/500] max-h-[340px] w-full overflow-hidden rounded-xl xl:max-h-[420px]">
             <img
-              key={bannerVersion}
-              src={brandBannerUrl(bannerVersion)}
+              key={bannerUrl}
+              src={bannerUrl}
+              fetchPriority="high"
               alt={t.heroImageAlt}
-              onError={() => setFailedBanner(bannerVersion)}
-              className="block h-auto max-h-[340px] w-full object-contain xl:max-h-[420px]"
+              onError={() => setFailedBanner(bannerUrl)}
+              className="block h-full w-full object-contain"
             />
           </section>
         )}

@@ -32,6 +32,7 @@ interface SwipeableProductGalleryProps {
   imgClassName?: string;
   dotBarClassName?: string;
   autoAdvanceMs?: number;
+  priority?: boolean;
   arrowsVisibility?: 'hover' | 'always' | 'none';
 }
 
@@ -111,6 +112,7 @@ export function SwipeableProductGallery({
   dotBarClassName = 'bottom-2',
   arrowsVisibility = 'hover',
   autoAdvanceMs,
+  priority = false,
 }: SwipeableProductGalleryProps) {
   const safeImages = useMemo(() => (Array.isArray(images) ? images : []), [images]);
   const [internalIndex, setInternalIndex] = useState(0);
@@ -340,8 +342,8 @@ export function SwipeableProductGallery({
       ) : safeImages.length === 1 ? (
         <SlideImage
           card={Boolean(autoAdvanceMs)}
-          priority={visible}
-          preload={visible}
+          priority={priority || visible}
+          preload={priority || visible}
           url={safeImages[0].imageUrl}
         alt={alt}
           emptyLabel={emptyLabel}
@@ -362,8 +364,8 @@ export function SwipeableProductGallery({
                   (visible && idx === (activeIndex + 1) % safeImages.length) ||
                   (isDragging && idx === activeIndex - 1)) && <SlideImage
                   card={Boolean(autoAdvanceMs)}
-                  priority={visible && idx === activeIndex}
-                  preload={visible}
+                  priority={(priority || visible) && idx === activeIndex}
+                  preload={idx === activeIndex ? priority || visible : visible}
                   url={img.imageUrl}
         alt={alt}
                   emptyLabel={emptyLabel}

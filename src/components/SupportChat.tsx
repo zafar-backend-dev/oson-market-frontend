@@ -191,7 +191,7 @@ function ChatImage({ file, name, className, zoom = false }: { file: Blob; name: 
       actions: { borderRadius: 24, paddingInline: 12 },
     } }}
     onError={() => setFailed(true)} />;
-  return <img src={url} alt={name} className={className} onError={() => setFailed(true)} />;
+  return <img src={url} alt={name} decoding="async" className={className} onError={() => setFailed(true)} />;
 }
 
 function Media({ message, request, language }: Pick<Props, 'request' | 'language'> & { message: Message }) {
@@ -892,7 +892,9 @@ export function SupportChat({ admin = false, active: visible = true, onSystemCha
   const actionButton = 'min-h-11 rounded-xl bg-green-700 px-4 text-white disabled:opacity-40';
   const fullScreen = Boolean(onBack);
   return <main className={fullScreen
-    ? (!onPreview && onSystemChanged
+    ? (onPreview
+      ? 'chat-thread flex min-h-0 flex-1 flex-col overflow-hidden bg-white'
+      : onSystemChanged
       ? 'flex h-[calc(100dvh-4rem-52px-env(safe-area-inset-top)-env(safe-area-inset-bottom))] flex-col overflow-hidden bg-white'
       : 'flex h-[calc(100dvh-4rem-env(safe-area-inset-bottom))] flex-col overflow-hidden bg-white pt-[env(safe-area-inset-top)]')
     : 'mx-auto max-w-6xl px-3 py-4 sm:px-6 sm:py-7'}>

@@ -7,8 +7,18 @@ import { AVATAR_MAX_SOURCE_BYTES, prepareAvatarFile } from '../utils/avatarUploa
 import type { Language } from '../types/auth';
 
 export function AdminBrandAssets({ language }: { language: Language }) {
+  return <div className="grid gap-4 lg:grid-cols-2">
+    <BannerEditor language={language} bannerLanguage="uz" />
+    <BannerEditor language={language} bannerLanguage="ru" />
+  </div>;
+}
+
+function BannerEditor({ language, bannerLanguage }: { language: Language; bannerLanguage: Language }) {
   const ru = language === 'ru';
-  const { bannerVersion } = useBrandingVersions();
+  const versions = useBrandingVersions();
+  const bannerVersion = bannerLanguage === 'ru' ? versions.bannerRuVersion : versions.bannerVersion;
+  const label = bannerLanguage === 'ru' ? (ru ? 'Русский баннер' : 'Ruscha banner')
+    : (ru ? 'Узбекский баннер' : 'O‘zbekcha banner');
   const [selected, setSelected] = useState<File>();
   const [preview, setPreview] = useState('');
   const [busy, setBusy] = useState(false);
@@ -36,7 +46,7 @@ export function AdminBrandAssets({ language }: { language: Language }) {
   async function save(remove: boolean) {
     const body = remove ? undefined : new FormData();
     if (body && selected) body.append('file', selected);
-    const response = await fetchWithSessionRefresh('/api/admin/site/brand-banner', {
+    const response = await fetchWithSessionRefresh('/api/admin/site/brand-banner?lang=' + bannerLanguage, {
       method: remove ? 'DELETE' : 'PUT', language, body,
     });
     if (!response.ok) throw new Error();
@@ -47,7 +57,8 @@ export function AdminBrandAssets({ language }: { language: Language }) {
 
   async function download(kind: 'logo' | 'banner') {
     const banner = kind === 'banner';
-    const response = await fetch(API_BASE_URL + '/api/site/' + (banner ? 'brand-banner' : 'logo'), { cache: 'no-store' });
+    const response = await fetch(banner && bannerVersion
+      ? brandBannerUrl(bannerVersion, bannerLanguage) : API_BASE_URL + '/api/site/logo');
     if (!response.ok) throw new Error();
     const image = await decodeChatImage(new File([await response.blob()], 'branding.png', { type: 'image/png' }));
     const canvas = document.createElement('canvas');
@@ -68,15 +79,15 @@ export function AdminBrandAssets({ language }: { language: Language }) {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = banner ? 'oson-market-banner-1024x500.png' : 'oson-market-logo-512x512.png';
+    link.download = banner ? 'oson-market-banner-' + bannerLanguage + '-1024x500.png' : 'oson-market-logo-512x512.png';
     link.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
-  const source = preview || (bannerVersion ? brandBannerUrl(bannerVersion) : '');
+  const source = preview || (bannerVersion ? brandBannerUrl(bannerVersion, bannerLanguage) : '');
   const button = 'rounded-lg border border-slate-300 px-3 py-2 disabled:opacity-50';
   return <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-5">
-    <h2 className="text-lg font-semibold">{ru ? 'Баннер бренда' : 'Brend banneri'}</h2>
+    <h2 className="text-lg font-semibold">{label}</h2>
     <input type="file" accept="image/*,.svg,.heic,.heif" disabled={busy}
       aria-label={ru ? 'Выбрать баннер' : 'Banner tanlash'}
       onChange={event => {

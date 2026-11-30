@@ -40,7 +40,7 @@ export function AppDownloadPage({ language, apkUrl, chat = false }: {
           <SiteLogo language={language} size="xl" />
         </div>
         <h1 className="text-2xl font-semibold text-slate-900">
-          {chat ? (ru ? 'Чат с администратором' : 'Admin bilan chat')
+          {chat ? (ru ? 'Чат' : 'Chat')
             : (ru ? 'Скачать приложение' : 'Ilovani yuklab olish')}
         </h1>
         {chat ? (

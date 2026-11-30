@@ -90,6 +90,8 @@ export function SiteLogo({
     <span className={`inline-flex items-center shrink-0 ${className}`.trim()}>
       <img
         src={logoUrl}
+        fetchPriority={size === 'header' ? 'high' : 'auto'}
+        decoding="async"
         alt={resolvedAlt}
         onError={() => setHasError(true)}
         className={`w-auto object-contain select-none ${IMG_SIZE_CLASSES[size]} ${imgClassName}`.trim()}

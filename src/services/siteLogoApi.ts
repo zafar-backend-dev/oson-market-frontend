@@ -8,13 +8,12 @@ export interface SiteLogoUploadResponse {
   updatedAt: string;
 }
 
-export function buildSiteLogoUrl(version?: string | null): string {
+export function buildSiteLogoUrl(version?: string | null, compact = false): string {
   const cleanBase = API_BASE_URL.replace(/\/+$/, '');
-  const basePath = `${cleanBase}/api/site/logo`;
-  if (version && version.trim()) {
-    return `${basePath}?v=${encodeURIComponent(version.trim())}`;
-  }
-  return basePath;
+  const params = new URLSearchParams();
+  if (version?.trim()) params.set('v', version.trim());
+  if (compact) params.set('size', 'compact');
+  return `${cleanBase}/api/site/logo${params.size ? '?' + params.toString() : ''}`;
 }
 
 export const siteLogoApi = {
