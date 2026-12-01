@@ -1,8 +1,8 @@
 export const PAYMENT_PROOF_MAX_BYTES = 8 * 1024 * 1024;
 
 type SupportedImage = {
-  mimeType: 'image/png' | 'image/jpeg' | 'image/webp' | 'image/heic';
-  extension: 'png' | 'jpg' | 'webp' | 'heic';
+  mimeType: 'image/png' | 'image/jpeg' | 'image/webp' | 'image/heic' | 'image/heif';
+  extension: 'png' | 'jpg' | 'webp' | 'heic' | 'heif';
 };
 
 const imageFormats: SupportedImage[] = [
@@ -10,6 +10,7 @@ const imageFormats: SupportedImage[] = [
   { mimeType: 'image/jpeg', extension: 'jpg' },
   { mimeType: 'image/webp', extension: 'webp' },
   { mimeType: 'image/heic', extension: 'heic' },
+  { mimeType: 'image/heif', extension: 'heif' },
 ];
 
 const heifBrands = new Set(['heic', 'heix', 'hevc', 'hevx', 'heif', 'mif1', 'msf1', 'heim', 'heis', 'hevm', 'hevs']);
@@ -30,7 +31,10 @@ function detectImage(bytes: Uint8Array): SupportedImage | undefined {
     const boxLength = declaredLength > 0 ? Math.min(bytes.length, declaredLength) : bytes.length;
     const brands = [ascii(bytes, 8, 4)];
     for (let offset = 16; offset + 4 <= boxLength; offset += 4) brands.push(ascii(bytes, offset, 4));
-    if (brands.some(brand => heifBrands.has(brand))) return imageFormats[3];
+    const matchingBrand = brands.find(brand => heifBrands.has(brand));
+    if (matchingBrand) return matchingBrand.startsWith('hei') || matchingBrand === 'mif1' || matchingBrand === 'msf1'
+      ? imageFormats[4]
+      : imageFormats[3];
   }
   return undefined;
 }
@@ -80,11 +84,13 @@ export async function preparePaymentProofImage(file: File): Promise<File> {
   const detected = detectImage(header);
   if (!detected) throw new Error('invalid');
 
-  if (detected.mimeType === 'image/heic') {
+  if (detected.mimeType === 'image/heic' || detected.mimeType === 'image/heif') {
     try {
       // The CSP build avoids eval-based WASM initialization in Android WebView.
       const { heicTo } = await import('heic-to/csp');
-      const converted = await heicTo({ blob: file, type: 'image/jpeg', quality: 0.96 });
+      // const converted = await heicTo({ blob: file, type: 'image/jpeg', quality: 0.96 });
+      const source = normalizedFile(file, file, detected);
+      const converted = await heicTo({ blob: source, type: 'image/jpeg', quality: 0.96 });
       if (!converted.size || converted.size > PAYMENT_PROOF_MAX_BYTES) throw new Error('tooLarge');
       await verifyDecodable(converted);
       return normalizedFile(file, converted, imageFormats[1]);
@@ -94,6 +100,7 @@ export async function preparePaymentProofImage(file: File): Promise<File> {
     }
   }
 
-  await verifyDecodable(file);
-  return normalizedFile(file, file, detected);
+  const normalized = normalizedFile(file, file, detected);
+  await verifyDecodable(normalized);
+  return normalized;
 }
