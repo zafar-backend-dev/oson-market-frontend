@@ -1,0 +1,88 @@
+.bank-cards-page, .bank-card-modal, .bank-card-form {
+  color-scheme: light;
+  --bank-bg: #f7f6f2;
+  --bank-surface: #fff;
+  --bank-line: #dce5dd;
+  --bank-text: #14231c;
+  --bank-muted: #55665c;
+  --bank-accent: #17643a;
+  --bank-soft: #e7f4eb;
+  --bank-card-bg: #f4f7f4;
+  --bank-card-line: #d5e4d5;
+}
+.bank-cards-page { background: var(--bank-bg); color: var(--bank-text); min-height: calc(100vh - 72px); }
+.bank-cards-content { width: min(100% - 32px, 1112px); margin: auto; padding: clamp(22px, 4vw, 42px) 0 40px; }
+.bank-cards-header, .bank-cards-heading, .bank-card-top, .bank-card-bottom {
+  display: flex; align-items: center; gap: 12px; justify-content: space-between;
+}
+.bank-cards-header { margin-bottom: 26px; flex-wrap: wrap; }
+.bank-cards-heading { justify-content: flex-start; }
+.bank-cards-heading h1 { font-size: clamp(1.35rem, 3vw, 2rem); margin: 0; font-weight: 700; letter-spacing: -.035em; }
+.bank-cards-emblem { color: var(--bank-accent); background: var(--bank-soft); display: grid; place-items: center; border-radius: 10px; width: 42px; height: 42px; flex: none; }
+.bank-cards-feedback { margin: 0 0 18px; }
+.bank-cards-group + .bank-cards-group { margin-top: 26px; }
+.bank-cards-group h2 { font-size: .96rem; margin: 0 0 12px; display: flex; align-items: center; gap: 8px; font-weight: 700; }
+.bank-cards-group h2 span { color: var(--bank-muted); background: var(--bank-surface); border: 1px solid var(--bank-line); font-size: .74rem; border-radius: 10px; padding: 0 7px; }
+.bank-cards-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 254px), 1fr)); gap: 14px; }
+.bank-card, .bank-cards-placeholder { background: var(--bank-surface); border: 1px solid var(--bank-line); border-radius: 12px; min-width: 0; }
+.bank-card { overflow: hidden; transition: border-color 180ms ease, box-shadow 180ms ease; }
+.bank-card[data-brand="VISA"] { --bank-card-bg: #f0f4ff; --bank-card-line: #d6def3; --bank-card-mark: #284299; }
+.bank-card[data-brand="MASTERCARD"] { --bank-card-bg: #fff4ee; --bank-card-line: #f0ded2; --bank-card-mark: #9a411d; }
+.bank-card[data-brand="HUMO"] { --bank-card-bg: #faf5e8; --bank-card-line: #ebe0bd; --bank-card-mark: #75601f; }
+.bank-card[data-brand="UZCARD"] { --bank-card-bg: #eef7fa; --bank-card-line: #d4e6ee; --bank-card-mark: #1a5775; }
+.bank-card:hover { border-color: var(--bank-card-line); box-shadow: 0 5px 15px #14231c12; }
+.bank-card-face { display: grid; gap: 15px; min-height: 142px; padding: 13px 15px 15px; background: var(--bank-card-bg); border-bottom: 1px solid var(--bank-card-line); }
+.bank-card[data-active="false"] .bank-card-face { background: #f8faf9; border-color: var(--bank-line); }
+.bank-card-top, .bank-card-bottom { gap: 8px; font-size: .83rem; }
+.bank-card-bottom { justify-content: flex-start; padding: 10px 12px 8px; min-height: 43px; }
+.bank-card-bottom .bank-card-status { margin-left: auto; }
+.bank-card-country { display: inline-flex; align-items: center; gap: 4px; color: var(--bank-muted); white-space: nowrap; }
+.bank-card-details { display: flex; justify-content: space-between; gap: 8px; color: var(--bank-muted); font-size: .78rem; }
+.bank-card-details span { overflow-wrap: anywhere; color: var(--bank-text); font-weight: 650; }
+.bank-card-details small { display: block; margin-bottom: 2px; font-size: .68rem; font-weight: 500; color: var(--bank-muted); }
+.bank-card-details strong { flex: none; align-self: flex-end; color: var(--bank-card-mark, var(--bank-accent)); }
+.bank-card-bank, .bank-card-bottom > span:first-child { overflow-wrap: anywhere; }
+.bank-card-bank { display: flex; align-items: center; gap: 7px; font-weight: 650; }
+.bank-card-bank svg { flex: none; color: var(--bank-card-mark, var(--bank-accent)); }
+.bank-card-brand { display: grid; place-items: center; width: 64px; height: 35px; border-radius: 7px; flex: none; color: var(--bank-card-mark, var(--bank-accent)); background: #fff; border: 1px solid var(--bank-line); font-size: .68rem; font-weight: 700; }
+.bank-card-brand img { display: block; width: 46px; height: 25px; object-fit: contain; }
+.bank-card-number { display: flex; align-items: center; gap: 10px; font: 650 1rem ui-monospace, monospace; letter-spacing: .075em; }
+.bank-card-number svg { color: var(--bank-card-mark, var(--bank-accent)); }
+.bank-card-status { color: var(--bank-accent); background: var(--bank-soft); padding: 3px 8px; font-size: .72rem; font-weight: 650; border-radius: 20px; white-space: nowrap; }
+.bank-card[data-active="false"] .bank-card-status { color: var(--bank-muted); background: var(--bank-bg); border: 1px solid var(--bank-line); }
+.bank-card-actions { padding: 3px 8px; display: flex; justify-content: flex-end; gap: 4px; border-top: 1px solid var(--bank-line); }
+.bank-card-actions button { min-width: 38px; min-height: 36px; }
+.bank-cards-placeholder { padding: 16px; min-height: 172px; }
+.bank-cards-empty, .bank-cards-empty-row { background: var(--bank-surface); border: 1px dashed var(--bank-line); border-radius: 12px; color: var(--bank-muted); padding: 15px; margin: 0; }
+.bank-cards-empty { display: grid; place-items: center; gap: 8px; padding: 28px 12px; }
+.bank-cards-empty p { margin: 0; }
+.bank-card-form { display: grid; gap: 13px; color: var(--bank-text); }
+.bank-card-form label { display: grid; align-content: start; min-width: 0; gap: 5px; font-size: .84rem; font-weight: 600; }
+.bank-card-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.bank-card-holder-input { grid-column: 1 / -1; }
+.bank-card-fields { border: 1px solid var(--bank-line); border-radius: 10px; margin: 0; min-width: 0; padding: 8px 11px 11px; }
+.bank-card-fields legend { width: auto; float: none; padding: 0 5px; margin: 0 0 2px; color: var(--bank-accent); font-size: .8rem; font-weight: 700; }
+.bank-card-form select { width: 100%; min-height: 32px; border: 1px solid var(--bank-line); border-radius: 8px; padding: 0 8px; background: var(--bank-surface); color: var(--bank-text); }
+.bank-card-form :is(input, textarea, select, option) { color-scheme: light; background-color: #fff; }
+.bank-card-selected, .bank-card-form-note { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--bank-muted); font-size: .86rem; margin: 0; }
+.bank-card-selected { background: var(--bank-bg); border: 1px solid var(--bank-line); border-radius: 8px; padding: 10px; }
+.bank-card-selected span { overflow-wrap: anywhere; }
+.bank-card-selected strong { margin-left: auto; white-space: nowrap; }
+.bank-card-selected svg, .bank-card-form-note svg { flex: none; color: var(--bank-accent); }
+.bank-card-form-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+@media (min-width: 1000px) { .bank-cards-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (prefers-reduced-motion: reduce) { .bank-card { transition: none; } }
+
+.payment-methods-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 14px; }
+.payment-method { display: grid; gap: 12px; align-content: start; min-width: 0; border-radius: 12px; border: 1px solid var(--bank-line); background: #fff; padding: 15px; }
+.payment-method-heading { display: flex; gap: 10px; align-items: center; }
+.payment-method-heading h2 { margin: 0; font-weight: 650; font-size: .95rem; overflow-wrap: anywhere; }
+.payment-method-heading .bank-card-status { margin-left: auto; }
+.payment-method-heading .bank-cards-emblem { width: 64px; height: 35px; border-radius: 7px; }
+.payment-method-off { background: #f4f5f1; color: var(--bank-muted); }
+.payment-method-meta { display: grid; gap: 3px; color: var(--bank-muted); font-size: .84rem; }
+.payment-method-meta strong { color: var(--bank-text); margin-left: 4px; }
+.payment-method-meta small { color: #875513; font-size: .76rem; }
+.payment-method > button { justify-self: start; }
+.payment-methods-link { display: inline-flex; align-items: center; gap: 6px; color: var(--bank-accent); padding: 6px 0; font-weight: 600; }
+.payment-method-confirm { margin: 8px 0 14px; }

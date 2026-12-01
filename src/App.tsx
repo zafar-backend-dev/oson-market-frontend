@@ -1,3 +1,5 @@
+import { MaintenanceMetadata, NotFound, WebsiteMetadata } from './components/WebsiteMetadata';
+import { AdminPaymentTransactionsPage } from './components/AdminPaymentTransactionsPage';
 import { AdminDeletedAccountsPage } from './components/AdminDeletedAccountsPage';
 import { RecoveryMaintenance, useRecoveryMaintenance } from './RecoveryMaintenance';
 import { App as NativeApp } from '@capacitor/app';
@@ -42,6 +44,8 @@ import { AdminBrandsPage } from './components/AdminBrandsPage';
 import { AdminCategoriesPage } from './components/AdminCategoriesPage';
 import { AdminOrderDetailPage } from './components/AdminOrderDetailPage';
 import { AdminOrdersPage } from './components/AdminOrdersPage';
+import { AdminBankCardsPage } from './components/AdminBankCardsPage';
+import { AdminPaymentMethodsPage } from './components/AdminPaymentMethodsPage';
 import { AdminProductDetailPage } from './components/AdminProductDetailPage';
 import { AdminProductsPage } from './components/AdminProductsPage';
 import { AdminSiteAboutPage } from './components/AdminSiteAboutPage';
@@ -61,6 +65,7 @@ import { GoogleCallbackView } from './components/GoogleCallbackView';
 import { MyOrdersPage } from './components/MyOrdersPage';
 import { NotificationsDrawer } from './components/NotificationsDrawer';
 import { OrderDetailPage } from './components/OrderDetailPage';
+import { OrderPaymentPage } from './components/OrderPaymentPage';
 import { CartProvider } from './contexts/CartContext';
 import { NotificationProvider } from './contexts/NotificationContext';
 import { ProductSocialCacheProvider } from './contexts/ProductSocialCacheContext';
@@ -880,6 +885,9 @@ function OsonMarketShell({ language, onUpdateLanguage }: OsonMarketShellProps) {
           : <Navigate to="/" replace />} />
           <Route path="/admin/backups" element={profile.role === 'ADMIN' ? <><StoreHeader language={language} profile={profile} profileComplete={isProfileComplete(profile)} onLanguageChange={handleLanguageChange} onLogout={handleLogout} /><AdminBackupPage language={language} request={requestAndroidRelease} /></> : <Navigate to="/" replace />} />
           <Route path="/admin/legal" element={profile.role === 'ADMIN' ? <><StoreHeader language={language} profile={profile} profileComplete={isProfileComplete(profile)} onLanguageChange={handleLanguageChange} onLogout={handleLogout} /><AdminLegalPage language={language} request={requestAndroidRelease} /></> : <Navigate to="/" replace />} />
+          <Route path="/admin/bank-cards" element={!Capacitor.isNativePlatform() && profile.role === 'ADMIN' ? <><StoreHeader language={language} profile={profile} profileComplete={isProfileComplete(profile)} onLanguageChange={handleLanguageChange} onLogout={handleLogout} /><AdminBankCardsPage language={language} /></> : <Navigate to="/" replace />} />
+          <Route path="/admin/payment-methods" element={!Capacitor.isNativePlatform() && profile.role === 'ADMIN' ? <><StoreHeader language={language} profile={profile} profileComplete={isProfileComplete(profile)} onLanguageChange={handleLanguageChange} onLogout={handleLogout} /><AdminPaymentMethodsPage language={language} /></> : <Navigate to="/" replace />} />
+          <Route path="/admin/transactions" element={!Capacitor.isNativePlatform() && profile.role === 'ADMIN' ? <><StoreHeader language={language} profile={profile} profileComplete={isProfileComplete(profile)} onLanguageChange={handleLanguageChange} onLogout={handleLogout} /><AdminPaymentTransactionsPage language={language} /></> : <Navigate to="/" replace />} />
           <Route path="/admin/moderation" element={!Capacitor.isNativePlatform() && profile.role === 'ADMIN' ? <><StoreHeader language={language} profile={profile} profileComplete={isProfileComplete(profile)} onLanguageChange={handleLanguageChange} onLogout={handleLogout} /><AdminModerationPage language={language} /></> : <Navigate to="/" replace />} />
           <Route path="/admin/system-messages" element={!Capacitor.isNativePlatform() && profile.role === 'ADMIN' ? <><StoreHeader language={language} profile={profile} profileComplete={isProfileComplete(profile)} onLanguageChange={handleLanguageChange} onLogout={handleLogout} /><AdminSystemMessageForm language={language} /></> : <Navigate to="/" replace />} />
           <Route path="/admin/deleted-accounts" element={!Capacitor.isNativePlatform() && profile.role === 'ADMIN' ? <><StoreHeader language={language} profile={profile} profileComplete={isProfileComplete(profile)} onLanguageChange={handleLanguageChange} onLogout={handleLogout} /><AdminDeletedAccountsPage language={language} request={requestAndroidRelease} /></> : <Navigate to="/" replace />} />
@@ -910,6 +918,12 @@ function OsonMarketShell({ language, onUpdateLanguage }: OsonMarketShellProps) {
                 <Navigate to="/profile" replace />
               )
             }
+          />
+          <Route
+            path="/orders/:orderId/payment"
+            element={isProfileComplete(profile) ? <OrderPaymentPage key={location.pathname}
+              language={language} onLanguageChange={handleLanguageChange} profile={profile}
+              session={session} onLogout={handleLogout} /> : <Navigate to="/profile" replace />}
           />
           <Route
             path="/orders/:orderId"
@@ -1112,7 +1126,7 @@ function OsonMarketShell({ language, onUpdateLanguage }: OsonMarketShellProps) {
           />
           <Route
             path="*"
-            element={<Navigate to={isProfileComplete(profile) ? '/' : '/profile'} replace />}
+            element={isAuthRoutePath(location.pathname) ? <Navigate to={isProfileComplete(profile) ? '/' : '/profile'} replace /> : <NotFound language={language} />}
           />
         </>
       ) : (
@@ -1208,7 +1222,7 @@ function OsonMarketShell({ language, onUpdateLanguage }: OsonMarketShellProps) {
               />
             }
           />
-          <Route path="*" element={<Navigate to="/" replace />} />
+          <Route path="*" element={<NotFound language={language} />} />
         </>
       )}
       </Routes>
@@ -1238,7 +1252,6 @@ export default function App() {
 
   useEffect(() => {
     document.documentElement.lang = language;
-    document.title = translations[language].pageTitle;
     try {
       window.localStorage.setItem(LANG_STORAGE_KEY, language);
     } catch {
@@ -1246,7 +1259,12 @@ export default function App() {
     }
   }, [language]);
 
-  if (maintenance) return <RecoveryMaintenance language={language} onLanguage={setLanguage} />;
+  if (maintenance) return (
+    <>
+      <MaintenanceMetadata language={language} />
+      <RecoveryMaintenance language={language} onLanguage={setLanguage} />
+    </>
+  );
 
   return (
     <BrowserRouter>
@@ -1281,7 +1299,9 @@ export default function App() {
           <AndroidUpdateNotice language={language} />
           <SiteLogoProvider>
             <CartProvider>
-              <OsonMarketShell language={language} onUpdateLanguage={setLanguage} />
+              <WebsiteMetadata language={language}>
+                <OsonMarketShell language={language} onUpdateLanguage={setLanguage} />
+              </WebsiteMetadata>
             </CartProvider>
           </SiteLogoProvider>
         </AntApp>

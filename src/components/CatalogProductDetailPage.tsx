@@ -1,3 +1,4 @@
+import { usePageDetails } from './WebsiteMetadata';
 import { App as NativeApp } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import { ProductPhotoViewer } from './ProductPhotoViewer';
@@ -24,7 +25,7 @@ import {
 import { useProductSocial } from '../hooks/useProductSocial';
 import { translations } from '../i18n/translations';
 import { AuthApiError } from '../services/authApi';
-import { catalogApi } from '../services/catalogApi';
+import { resolveCatalogMediaUrl, catalogApi } from '../services/catalogApi';
 import type { AuthSession, Language, UserProfile } from '../types/auth';
 import type { CatalogTreeResponse, CatalogVariant } from '../types/catalog';
 import {
@@ -90,6 +91,8 @@ export function CatalogProductDetailPage({
   const tc = t.catalog;
   const { syncWithCatalogIndex, getQuantity, addVariant, openDrawer } = useCart();
 
+  const treeRequest = useRef(0);
+  const [treeLanguage, setTreeLanguage] = useState<Language | null>(null);
   const [tree, setTree] = useState<CatalogTreeResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -106,12 +109,16 @@ export function CatalogProductDetailPage({
   const manualShareInputRef = useRef<InputRef | null>(null);
 
   const loadTree = useCallback(async () => {
+    const request = ++treeRequest.current;
     setLoading(true);
     setErrorMessage(null);
     try {
       const response = await catalogApi.getTree(language);
+      if (request !== treeRequest.current) return;
       setTree(response);
+      setTreeLanguage(language);
     } catch (error) {
+      if (request !== treeRequest.current) return;
       if (error instanceof AuthApiError) {
         setErrorMessage(error.message);
       } else {
@@ -122,12 +129,13 @@ export function CatalogProductDetailPage({
         );
       }
     } finally {
-      setLoading(false);
+      if (request === treeRequest.current) setLoading(false);
     }
   }, [language]);
 
   useEffect(() => {
     void loadTree();
+    return () => { treeRequest.current++; };
   }, [loadTree]);
 
   const index = useMemo(
@@ -156,6 +164,26 @@ export function CatalogProductDetailPage({
   );
 
   const product = foundEntry?.product ?? null;
+
+  const seoProduct = treeLanguage === language && !loading && !errorMessage ? product : null;
+  const seoBrand = seoProduct?.brand?.name?.trim();
+  const seoVariant = seoProduct ? pickDefaultVariant(seoProduct.variants) : null;
+  const seoImage = pickPrimaryImage(seoVariant?.images ?? [])?.imageUrl
+    || seoProduct?.variants.flatMap(variant => variant.images)[0]?.imageUrl || seoProduct?.brand?.logoUrl;
+  usePageDetails(language, seoProduct ? {
+    title: seoProduct.seoTitle?.trim() || seoProduct.title?.trim() || seoProduct.slug,
+    description: seoProduct.seoDescription?.trim() || seoProduct.shortDescription?.trim()
+      || seoProduct.description?.trim() || (seoBrand
+        ? (language === 'ru' ? 'Товары бренда ' : 'Brend mahsulotlari: ') + seoBrand + ' · Oson Market'
+        : undefined),
+    canonical: '/products/' + encodeURIComponent(seoProduct.slug || seoProduct.id),
+    image: resolveCatalogMediaUrl(seoImage),
+    brand: seoBrand,
+  } : {
+    noindex: true,
+    title: treeLanguage === language && !loading && !errorMessage && !product
+      ? (language === 'ru' ? 'Товар не найден' : 'Mahsulot topilmadi') : undefined,
+  });
 
   const categoryTrail = useMemo(
     () =>

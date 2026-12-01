@@ -1,3 +1,4 @@
+import { usePageDetails } from './WebsiteMetadata';
 import { SmartCatalogSearch } from './SmartCatalogSearch';
 import { NewProductBadge } from './NewProductBadge';
 import { brandBannerUrl, useBrandingVersions } from '../services/brandingVersions';
@@ -15,7 +16,7 @@ import { useCart } from '../contexts/CartContext';
 import { useProductSocialCache } from '../contexts/ProductSocialCacheContext';
 import { translations } from '../i18n/translations';
 import { AuthApiError } from '../services/authApi';
-import { catalogApi } from '../services/catalogApi';
+import { resolveCatalogMediaUrl, catalogApi } from '../services/catalogApi';
 import type { AuthSession, Language, UserProfile } from '../types/auth';
 import type { CatalogCategoryNode, CatalogProduct, CatalogTreeResponse } from '../types/catalog';
 import {
@@ -343,6 +344,8 @@ export function CatalogPage({
   const { syncWithCatalogIndex, openDrawer } = useCart();
   const { ensureProductSocial } = useProductSocialCache();
 
+  const treeRequest = useRef(0);
+  const [treeLanguage, setTreeLanguage] = useState<Language | null>(null);
   const [tree, setTree] = useState<CatalogTreeResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -363,12 +366,16 @@ export function CatalogPage({
   const selectedUncategorized = searchParams.get('uncategorized') === '1';
 
   const loadTree = useCallback(async () => {
+    const request = ++treeRequest.current;
     setLoading(true);
     setErrorMessage(null);
     try {
       const response = await catalogApi.getTree(language);
+      if (request !== treeRequest.current) return;
       setTree(response);
+      setTreeLanguage(language);
     } catch (error) {
+      if (request !== treeRequest.current) return;
       if (error instanceof AuthApiError) {
         setErrorMessage(error.message);
       } else {
@@ -379,12 +386,13 @@ export function CatalogPage({
         );
       }
     } finally {
-      setLoading(false);
+      if (request === treeRequest.current) setLoading(false);
     }
   }, [language]);
 
   useEffect(() => {
     void loadTree();
+    return () => { treeRequest.current++; };
   }, [loadTree]);
 
   const index = useMemo(
@@ -400,6 +408,18 @@ export function CatalogPage({
           },
     [tree],
   );
+
+  const seoCategory = treeLanguage === language && !errorMessage && selectedCategoryParam
+    ? Object.values(index.categoryById).find(category =>
+        category.id === selectedCategoryParam || category.slug.toLowerCase() === selectedCategoryParam.toLowerCase())
+    : undefined;
+  usePageDetails(language, seoCategory ? {
+    title: seoCategory.seoTitle?.trim() || seoCategory.name,
+    description: seoCategory.seoDescription?.trim() || seoCategory.description?.trim() ||
+      (language === 'ru' ? 'Товары категории «' + seoCategory.name + '» в Oson Market.' : 'Oson Market katalogidagi «' + seoCategory.name + '» mahsulotlari.'),
+    canonical: '/catalog?category=' + encodeURIComponent(seoCategory.slug || seoCategory.id),
+    image: resolveCatalogMediaUrl(seoCategory.imageUrl),
+  } : null);
 
   // Prune empty branches strictly from the full public catalog tree (unaffected by searchQuery)
   const nonEmptyRootCategories = useMemo(

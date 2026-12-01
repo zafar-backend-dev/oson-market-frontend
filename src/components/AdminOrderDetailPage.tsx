@@ -1,3 +1,4 @@
+import { OrderPaymentOverview } from './OrderPaymentOverview';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
@@ -740,6 +741,7 @@ export function AdminOrderDetailPage({
                   />
                 )}
 
+                <OrderPaymentOverview order={order} language={language} admin />
                 {/* Status Transition Controls (strictly from allowedStatuses) */}
                 {allowedStatuses.length > 0 && (
                   <section className="bg-white border border-[#e6e4dd] rounded-xl p-5 sm:p-6 space-y-4">

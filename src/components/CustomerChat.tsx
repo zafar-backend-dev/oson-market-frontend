@@ -1,17 +1,20 @@
+import { ExpandableChatText } from './ExpandableChatText';
 import { useCallback, useEffect, useRef, useState, type ComponentProps } from 'react';
-import { Alert, Button, Spin, theme } from 'antd';
+import { Alert, Button, ConfigProvider, Spin, theme } from 'antd';
 import { Capacitor } from '@capacitor/core';
 import { ArrowLeft, Bell, ChevronRight, Headphones } from 'lucide-react';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { SupportChat, type ChatPreview } from './SupportChat';
 import { formatOrderDateTime } from '../utils/orderStatus';
 import './customerChat.css';
 
 type Props = ComponentProps<typeof SupportChat>;
-type Message = { id: string; title: string; body: string; createdAt: string; readAt: string | null };
+type Message = { id: string; title: string; body: string; createdAt: string; readAt: string | null; hasTarget?: boolean };
 const path = '/api/profile/system-messages';
 
 export function CustomerChat(props: Props) {
+  const navigate = useNavigate();
+  const [invalidTargets, setInvalidTargets] = useState<string[]>([]);
   const [params, setParams] = useSearchParams();
   const system = params.get('system') === '1';
   const admin = !system && params.get('thread') === 'admin';
@@ -27,10 +30,19 @@ export function CustomerChat(props: Props) {
   const articles = useRef<HTMLElement>(null);
   const shell = useRef<HTMLDivElement>(null);
   const native = Capacitor.isNativePlatform();
-  const { token: themeToken } = theme.useToken();
-  const dark = themeToken.colorBgBase === '#000' || themeToken.colorBgBase === '#000000';
   const readInFlight = useRef(new Set<string>());
   const refresh = useCallback(() => setVersion(n => n + 1), []);
+  async function openTarget(id: string) {
+    try {
+      const response = await props.request(path + '/' + encodeURIComponent(id) + '/target');
+      if (!response.ok) throw new Error();
+      const target = await response.json() as { path: string };
+      if (!/^\/products\/[a-f0-9-]{36}#comments$/i.test(target.path)) throw new Error();
+      navigate(target.path);
+    } catch {
+      setInvalidTargets(items => [...items, id]);
+    }
+  }
   const ru = props.language === 'ru';
   const t = ru
     ? { chats:'Чат', admin:'Поддержка', system:'Системные сообщения', empty:'Сообщений пока нет',
@@ -113,8 +125,9 @@ export function CustomerChat(props: Props) {
     { label:t.system, icon:Bell, preview:messages?.[0]?.title, time:messages?.[0]?.createdAt, count:systemUnread, query:'system=1' },
   ];
   return (
+    <ConfigProvider theme={{ algorithm: theme.defaultAlgorithm, token: { colorBgBase: '#ffffff', colorTextBase: '#0f172a' } }}>
     <div ref={shell} className="customer-chat mx-auto flex max-w-5xl flex-col overflow-hidden bg-white text-slate-900"
-      data-dark={dark} data-native={native}>
+      data-native={native} style={{ colorScheme: 'light' }}>
       {!admin && !system && <main className="min-h-0 flex-1 overflow-y-auto px-4 py-6 sm:px-8 sm:py-10" style={native ? { paddingTop:'calc(24px + env(safe-area-inset-top))' } : undefined}>
         <header className="mb-6 flex items-center gap-3">
           {props.onBack && <Button icon={<ArrowLeft size={18}/>} onClick={props.onBack} aria-label={t.back} />}
@@ -152,11 +165,17 @@ export function CustomerChat(props: Props) {
             <h2 className="font-semibold text-emerald-950">{message.title}</h2>
             <time className="text-xs text-slate-500" dateTime={message.createdAt}>{formatOrderDateTime(message.createdAt, props.language)}</time>
           </div>
-          <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-slate-700">{message.body}</p>
+          <div className="text-sm text-slate-700"><ExpandableChatText text={message.body} language={props.language} /></div>
+          {message.hasTarget && (invalidTargets.includes(message.id)
+            ? <p role="status" className="mt-2 text-xs text-slate-500">{ru ? 'Обсуждение недоступно.' : 'Muhokamaga kirib bo‘lmaydi.'}</p>
+            : <Button className="mt-2" onClick={() => void openTarget(message.id)}>
+                {ru ? 'Открыть обсуждение' : 'Muhokamani ochish'}
+              </Button>)}
         </article>)}
         {more && <Button loading={loading} onClick={() => setDepth(n => n + 1)}>{t.more}</Button>}
         </section>
       </main>}
     </div>
+    </ConfigProvider>
   );
 }

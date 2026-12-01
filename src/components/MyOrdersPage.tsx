@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, Button, Empty, Pagination, Skeleton, Table } from 'antd';
-import type { ColumnsType } from 'antd/es/table';
+import { Alert, Button, Empty, Pagination, Skeleton } from 'antd';
 import { ArrowRight, ClipboardList, RefreshCw } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useNotifications } from '../contexts/NotificationContext';
@@ -8,13 +7,12 @@ import { translations } from '../i18n/translations';
 import { AuthApiError } from '../services/authApi';
 import { orderApi } from '../services/orderApi';
 import type { AuthSession, Language, UserProfile } from '../types/auth';
-import type { CustomerOrderResponse, OrderStatus } from '../types/order';
+import type { CustomerOrderResponse } from '../types/order';
 import {
   formatOrderDateTime,
-  getOrderStatusLabel,
   getOrderStatusTone,
 } from '../utils/orderStatus';
-import { formatPriceLabel } from '../utils/price';
+import { OrderItemThumbnail, OrderPaymentOverview, orderFulfillmentLabel } from './OrderPaymentOverview';
 import { isProfileComplete } from '../utils/validation';
 import { StoreHeader } from './StoreHeader';
 
@@ -99,89 +97,10 @@ export function MyOrdersPage({
     });
   }, [subscribeOrderLiveUpdate, loadOrders, page, size]);
 
-  const columns: ColumnsType<CustomerOrderResponse> = [
-    {
-      title: to.columns.orderNumber,
-      dataIndex: 'orderNumber',
-      key: 'orderNumber',
-      render: (_: unknown, record) => (
-        <button
-          type="button"
-          onClick={() => navigate(`/orders/${encodeURIComponent(record.id)}`)}
-          className="font-mono font-semibold text-slate-900 hover:text-[#15803d] tabular-nums cursor-pointer text-left"
-        >
-          {record.orderNumber}
-        </button>
-      ),
-    },
-    {
-      title: to.columns.placedAt,
-      dataIndex: 'placedAt',
-      key: 'placedAt',
-      render: (placedAt: string) => (
-        <span className="text-sm text-slate-600 tabular-nums whitespace-nowrap">
-          {formatOrderDateTime(placedAt, language)}
-        </span>
-      ),
-    },
-    {
-      title: to.columns.status,
-      dataIndex: 'status',
-      key: 'status',
-      render: (status: OrderStatus | string) => {
-        const tone = getOrderStatusTone(status);
-        return (
-          <span className={`text-xs font-semibold whitespace-nowrap ${tone.text}`}>
-            {getOrderStatusLabel(status, language)}
-          </span>
-        );
-      },
-    },
-    {
-      title: to.columns.itemsCount,
-      key: 'itemsCount',
-      render: (_: unknown, record) => {
-        const units = record.items.reduce((sum, item) => sum + item.quantity, 0);
-        return (
-          <span className="text-sm text-slate-700 tabular-nums whitespace-nowrap">
-            {units} {tc.cartItemsCountSuffix}
-          </span>
-        );
-      },
-    },
-    {
-      title: to.columns.grandTotal,
-      dataIndex: 'grandTotal',
-      key: 'grandTotal',
-      align: 'right',
-      render: (_: unknown, record) => (
-        <span className="font-bold text-slate-900 tabular-nums whitespace-nowrap">
-          {formatPriceLabel(record.grandTotal, language, record.currency)}
-        </span>
-      ),
-    },
-    {
-      title: to.columns.actions,
-      key: 'actions',
-      align: 'right',
-      render: (_: unknown, record) => (
-        <Button
-          type="link"
-          size="small"
-          onClick={() => navigate(`/orders/${encodeURIComponent(record.id)}`)}
-          className="!px-0 !font-semibold !text-[#16a34a] hover:!text-[#15803d] inline-flex items-center gap-1"
-        >
-          <span>{to.viewDetailsAction}</span>
-          <ArrowRight className="w-3.5 h-3.5" />
-        </Button>
-      ),
-    },
-  ];
-
   const profileComplete = isProfileComplete(profile);
 
   return (
-    <div className="min-h-screen bg-[#f7f6f2] text-slate-900 flex flex-col">
+    <div className="min-h-screen bg-[#f7f6f2] text-slate-900 flex flex-col" style={{ colorScheme: 'light' }}>
       <StoreHeader
         language={language}
         onLanguageChange={onLanguageChange}
@@ -239,7 +158,7 @@ export function MyOrdersPage({
             <div className="p-6">
               <Skeleton active paragraph={{ rows: 5 }} />
             </div>
-          ) : orders.length === 0 ? (
+          ) : errorMessage && orders.length === 0 ? null : orders.length === 0 ? (
             <div className="p-8 sm:p-12">
               <Empty
                 image={<ClipboardList className="w-10 h-10 text-slate-300 mx-auto" />}
@@ -264,58 +183,35 @@ export function MyOrdersPage({
             </div>
           ) : (
             <>
-              <div className="hidden md:block">
-                <Table<CustomerOrderResponse>
-                  rowKey="id"
-                  columns={columns}
-                  dataSource={orders}
-                  loading={loading}
-                  pagination={false}
-                />
-              </div>
-
-              <div className="md:hidden divide-y divide-[#f2f0ea]">
-                {orders.map((order) => {
+              <div className="grid gap-3 p-3 sm:p-4 xl:grid-cols-2">
+                {orders.map(order => {
                   const tone = getOrderStatusTone(order.status);
                   const units = order.items.reduce((sum, item) => sum + item.quantity, 0);
-
-                  return (
-                    <div
-                      key={order.id}
-                      className="p-4 space-y-2.5 hover:bg-[#faf9f5] transition-colors"
-                    >
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="space-y-0.5 min-w-0">
-                          <div className="font-mono font-bold text-slate-900 tabular-nums">
-                            {order.orderNumber}
-                          </div>
-                          <div className="text-xs text-slate-500 tabular-nums">
-                            {formatOrderDateTime(order.placedAt, language)}
-                          </div>
-                        </div>
-
-                        <span className={`text-xs font-semibold shrink-0 ${tone.text}`}>
-                          {getOrderStatusLabel(order.status, language)}
-                        </span>
-                      </div>
-
-                      <div className="flex items-center justify-between gap-3 pt-1">
-                        <div className="text-xs text-slate-600 tabular-nums">
-                          {units} {tc.cartItemsCountSuffix} ·{' '}
-                          <span className="font-bold text-slate-900 text-sm">
-                            {formatPriceLabel(order.grandTotal, language, order.currency)}
-                          </span>
-                        </div>
-                        <Button
-                          size="small"
-                          onClick={() => navigate(`/orders/${encodeURIComponent(order.id)}`)}
-                          className="!min-h-[40px] !px-3"
-                        >
-                          {to.viewDetailsAction}
-                        </Button>
+                  const detail = `/orders/${encodeURIComponent(order.id)}`;
+                  return <article key={order.id} className="space-y-3 rounded-xl border border-[#e3e8e0] bg-white p-4 shadow-sm">
+                    <div className="flex gap-3">
+                      <OrderItemThumbnail key={order.items[0]?.thumbnailUrl} item={order.items[0]} />
+                      <div className="min-w-0 flex-1">
+                        <button type="button" onClick={() => navigate(detail)}
+                          className="break-all text-left font-mono text-sm font-bold text-slate-900 hover:text-[#15803d]">
+                          {order.orderNumber}
+                        </button>
+                        <p className="m-0 text-xs text-slate-500">{formatOrderDateTime(order.placedAt, language)} · {units} {tc.cartItemsCountSuffix}</p>
+                        {order.items[0]?.title && <p className="m-0 truncate text-sm font-medium text-slate-700">{order.items[0].title}</p>}
                       </div>
                     </div>
-                  );
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-xs font-medium text-slate-600">{to.orderStatusLabel}</span>
+                      <span className={`rounded-full bg-[#f7f8f4] px-2.5 py-1 text-xs font-semibold ${tone.text}`}>
+                        {orderFulfillmentLabel(order.status, language)}
+                      </span>
+                    </div>
+                    <OrderPaymentOverview order={order} language={language} />
+                    <Button type="link" size="small" onClick={() => navigate(detail)}
+                      className="!px-0 !font-semibold !text-[#15803d]">
+                      {to.viewDetailsAction}<ArrowRight size={15} />
+                    </Button>
+                  </article>;
                 })}
               </div>
 

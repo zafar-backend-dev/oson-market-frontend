@@ -1,12 +1,12 @@
 import { ChatEmojiPicker } from './ChatEmojiPicker';
 import { ChatImageEditor } from './ChatImageEditor';
 import { copyChatImage, decodeChatImage } from '../services/chatImage';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import { useEffect, useLayoutEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { ArrowDown, FolderOpen, ImagePlus, MessageCircle, Mic, Play, Pencil, Reply, Send, Smile, Square, Trash2, X } from 'lucide-react';
 import { Drawer, Image as ImagePreview, Popover } from 'antd';
-import { Browser } from '@capacitor/browser';
+import { ExpandableChatText } from './ExpandableChatText';
 import { ChatVoicePlayer, voiceTime } from './ChatVoicePlayer';
 import { API_BASE_URL } from '../constants';
 import type { Language } from '../types/auth';
@@ -95,44 +95,6 @@ const copy = {
     unsupported: 'Этот формат файла не поддерживается.', users: 'Пользователи', noUsers: 'Пользователи не найдены.',
   },
 };
-
-function ChatText({ text }: { text: string }) {
-  const parts = text.split(/((?:https?:\/\/|www\.)[^\s<>"']+|(?<![\w/])\/products\/[\w.-]+)/gi);
-  const linkStyle = 'break-all font-medium text-green-800 underline underline-offset-2';
-  return (
-    <p className="whitespace-pre-wrap break-words">
-      {parts.map((part, index) => {
-        if (index % 2 === 0) return part;
-        const value = part.replace(/[.,!?;:)\]}…]+$/u, '');
-        const suffix = part.slice(value.length);
-        let url: URL;
-        try {
-          url = new URL(/^www\./i.test(value) ? `https://${value}` : value, window.location.origin);
-        } catch {
-          return part;
-        }
-        if (url.protocol !== 'https:' && url.protocol !== 'http:') return part;
-        const productPath = url.pathname.startsWith('/products/') && (
-          url.origin === window.location.origin || url.hostname === 'osonmarket24.uz'
-          || url.hostname === 'www.osonmarket24.uz'
-        );
-        return (
-          <span key={index}>
-            {productPath
-              ? <Link className={linkStyle} to={url.pathname + url.search + url.hash}>{value}</Link>
-              : <a href={url.href} className={linkStyle} target="_blank" rel="noopener noreferrer"
-                  onClick={event => {
-                    if (!Capacitor.isNativePlatform()) return;
-                    event.preventDefault();
-                    void Browser.open({ url: url.href }).catch(() => window.open(url.href, '_blank', 'noopener'));
-                  }}>{value}</a>}
-            {suffix}
-          </span>
-        );
-      })}
-    </p>
-  );
-}
 
 function ChatImage({ file, name, className, zoom = false }: { file: Blob; name: string; className: string; zoom?: boolean }) {
   const [url, setUrl] = useState('');
@@ -1002,7 +964,7 @@ export function SupportChat({ admin = false, active: visible = true, onSystemCha
                     <span className="truncate">{quote(message.replyToId)}</span>
                   </button>}
                   {message.deleted ? <p className="text-sm italic text-slate-600">{labels.deleted}</p> :
-                    message.kind === 'TEXT' ? <ChatText text={message.text ?? ''} /> :
+                    message.kind === 'TEXT' ? <ExpandableChatText text={message.text ?? ''} language={language} /> :
                     <Media message={message} request={request} language={language} />}
                   {!message.deleted && reactions.length > 0 &&
                     <div className="mt-2 flex flex-wrap gap-1.5" aria-label={labels.react}>

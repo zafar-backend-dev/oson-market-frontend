@@ -11,6 +11,9 @@ import {
   Star,
 } from 'lucide-react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { OrderItemThumbnail, OrderPaymentOverview, orderFulfillmentLabel } from './OrderPaymentOverview';
+import { PaymentRefunds } from './PaymentRefunds';
+import { PaymentReceipts } from './PaymentReceipts';
 import { useNotifications } from '../contexts/NotificationContext';
 import { translations } from '../i18n/translations';
 import { AuthApiError } from '../services/authApi';
@@ -69,6 +72,12 @@ export function OrderDetailPage({
 
   const [order, setOrder] = useState<CustomerOrderResponse | null>(null);
   const [history, setHistory] = useState<CustomerOrderHistoryEntry[]>([]);
+  const displayedOrderId = order?.id;
+  useEffect(() => {
+    if (displayedOrderId && location.hash === '#order-payment') {
+      document.getElementById('order-payment')?.scrollIntoView({ block: 'start' });
+    }
+  }, [displayedOrderId, location.hash]);
   const [publicBranches, setPublicBranches] = useState<PublicBranchItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
@@ -444,7 +453,7 @@ export function OrderDetailPage({
   const displayedStars = hoveredRating > 0 ? hoveredRating : selectedRating;
 
   return (
-    <div className="min-h-screen bg-[#f7f6f2] text-slate-900 flex flex-col">
+    <div className="min-h-screen bg-[#f7f6f2] text-slate-900 flex flex-col" style={{ colorScheme: 'light' }}>
       <StoreHeader
         language={language}
         onLanguageChange={onLanguageChange}
@@ -526,16 +535,9 @@ export function OrderDetailPage({
                   <span>
                     {to.placedAtLabel}: {formatOrderDateTime(order.placedAt, language)}
                   </span>
-                  <span aria-hidden="true">·</span>
-                  <span
-                    className={
-                      order.paidAt ? 'font-semibold text-[#15803d]' : 'font-medium text-amber-700'
-                    }
-                  >
-                    {order.paidAt
-                      ? `${to.paidAtLabel}: ${formatOrderDateTime(order.paidAt, language)}`
-                      : to.unpaidLabel}
-                  </span>
+                  {order.paidAt && <span className="font-semibold text-[#15803d]">
+                    {to.paidAtLabel}: {formatOrderDateTime(order.paidAt, language)}
+                  </span>}
                 </div>
               </div>
 
@@ -543,7 +545,7 @@ export function OrderDetailPage({
                 <div className="sm:text-right space-y-1">
                   <div className="text-xs text-slate-500">{to.orderStatusLabel}</div>
                   <div className={`text-sm font-semibold ${getOrderStatusTone(order.status).text}`}>
-                    {getOrderStatusLabel(order.status, language)}
+                    {orderFulfillmentLabel(order.status, language)}
                   </div>
                 </div>
 
@@ -573,9 +575,11 @@ export function OrderDetailPage({
               />
             )}
 
-            {(order.status === 'PENDING' || order.status === 'NEW_UNPAID') && (
-              <Alert type="info" showIcon title={to.paymentPendingNote} className="text-xs sm:text-sm" />
-            )}
+            <div id="order-payment" className="scroll-mt-24">
+              <OrderPaymentOverview order={order} language={language} />
+              <PaymentReceipts key={order.id} orderId={order.id} language={language} refresh={order} />
+              <PaymentRefunds key={'refunds-' + order.id} orderId={order.id} language={language} refresh={order} />
+            </div>
 
             {terminalReason && (
               <Alert
@@ -864,7 +868,9 @@ export function OrderDetailPage({
                         key={item.variantId}
                         className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                       >
-                        <div className="space-y-1 min-w-0">
+                        <div className="flex min-w-0 gap-3">
+                          <OrderItemThumbnail key={item.thumbnailUrl} item={item} />
+                          <div className="min-w-0 space-y-1">
                           <div className="text-sm sm:text-base font-semibold text-slate-900">
                             {item.title}
                           </div>
@@ -892,6 +898,7 @@ export function OrderDetailPage({
                           </div>
                         </div>
 
+                          </div>
                         <div className="sm:text-right shrink-0">
                           <div className="text-xs text-slate-500">{to.lineTotalLabel}</div>
                           <div className="text-base font-bold text-slate-900 tabular-nums">

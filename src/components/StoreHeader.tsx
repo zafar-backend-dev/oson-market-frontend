@@ -8,6 +8,7 @@ import {
   Bell,
   ChevronDown,
   ClipboardList,
+  CreditCard,
   Download,
   DatabaseBackup,
   Scale,
@@ -29,6 +30,8 @@ import {
   Tag,
   User as UserIcon,
   Users,
+  WalletCards,
+  ReceiptText,
 } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useCart } from '../contexts/CartContext';
@@ -589,6 +592,25 @@ export function StoreHeader({
           icon: <ClipboardList className="w-4 h-4 shrink-0" />,
           active: isAdminOrdersRoute,
         },
+        ...(!Capacitor.isNativePlatform() ? [{
+          key: 'admin-bank-cards',
+          path: '/admin/bank-cards',
+          label: language === 'ru' ? 'Банковские карты' : 'Bank kartalari',
+          icon: <CreditCard className="w-4 h-4 shrink-0" />,
+          active: cleanPath === '/admin/bank-cards',
+        }, {
+          key: 'admin-payment-methods',
+          path: '/admin/payment-methods',
+          label: language === 'ru' ? 'Способы оплаты' : 'To‘lov usullari',
+          icon: <WalletCards className="w-4 h-4 shrink-0" />,
+          active: cleanPath === '/admin/payment-methods',
+        }, {
+          key: 'admin-transactions',
+          path: '/admin/transactions',
+          label: language === 'ru' ? 'Транзакции' : 'Tranzaksiyalar',
+          icon: <ReceiptText className="w-4 h-4 shrink-0" />,
+          active: cleanPath === '/admin/transactions',
+        }] : []),
         {
           key: 'admin-branches',
           path: '/admin/branches',

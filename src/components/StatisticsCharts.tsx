@@ -19,6 +19,7 @@ interface DailyTrendChartProps {
   language: Language;
   allowSeriesToggle?: boolean;
   defaultShowTable?: boolean;
+  formatValue?: (value: string | number) => string;
 }
 
 function SeriesShapeMarker({
@@ -98,6 +99,7 @@ export function DailyTrendChart({
   language,
   allowSeriesToggle = true,
   defaultShowTable = false,
+  formatValue,
 }: DailyTrendChartProps) {
   const ts = translations[language].adminStatistics;
   const [enabledKeys, setEnabledKeys] = useState<string[]>(() => series.map((s) => s.key));
@@ -229,7 +231,7 @@ export function DailyTrendChart({
                 <SeriesShapeMarker shape={s.shape} color={s.color} size={9} />
                 <span>{s.label}:</span>
                 <span className="font-bold text-slate-900 tabular-nums">
-                  {formatInteger(Number(activePoint[s.key] ?? 0), language)}
+                  {formatValue ? formatValue(activePoint[s.key] ?? 0) : formatInteger(Number(activePoint[s.key] ?? 0), language)}
                 </span>
               </span>
             ))}
@@ -406,7 +408,7 @@ export function DailyTrendChart({
                         key={s.key}
                         className="px-3 py-2 text-right font-semibold text-slate-900 tabular-nums whitespace-nowrap"
                       >
-                        {formatInteger(Number(pt[s.key] ?? 0), language)}
+                        {formatValue ? formatValue(pt[s.key] ?? 0) : formatInteger(Number(pt[s.key] ?? 0), language)}
                       </td>
                     ))}
                   </tr>

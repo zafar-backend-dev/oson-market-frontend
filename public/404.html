@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="uz">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex, nofollow">
+    <title>Sahifa topilmadi — Oson Market</title>
+    <style>
+      html { color-scheme: light; }
+      body { background: #fff; color: #1e293b; font: 16px system-ui, sans-serif; padding: 3rem 1.5rem; }
+      main { max-width: 36rem; margin: auto; }
+      h1 { font-size: 1.5rem; }
+      a { color: #166534; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Sahifa topilmadi</h1>
+      <a href="/">Bosh sahifaga qaytish</a>
+    </main>
+    <script>
+      try {
+        if (localStorage.getItem('oson_market_lang') === 'ru') {
+          document.documentElement.lang = 'ru';
+          document.title = 'Страница не найдена — Oson Market';
+          document.querySelector('h1').textContent = 'Страница не найдена';
+          document.querySelector('main a').textContent = 'На главную';
+        }
+      } catch {}
+    </script>
+  </body>
+</html>

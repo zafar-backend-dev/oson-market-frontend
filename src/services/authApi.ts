@@ -32,6 +32,25 @@ export const OTP_MAX_ATTEMPTS = 5;
 
 const inFlightGoogleExchanges = new Map<string, Promise<TokenResponse>>();
 
+const installationPaths = new Set([
+  '/api/auth/sign-in/verify', '/api/auth/sign-up/verify',
+  '/api/auth/google/exchange', '/api/auth/google/mobile/exchange',
+]);
+
+function installationId(): string | undefined {
+  try {
+    const key = 'oson_market_installation';
+    const current = localStorage.getItem(key);
+    if (current && /^[0-9a-f-]{36}$/i.test(current)) return current;
+    const id = crypto.randomUUID();
+    localStorage.setItem(key, id);
+    return id;
+  } catch {
+    return undefined;
+  }
+}
+
+
 function parseRetryAfterHeader(headerValue: string | null): number | undefined {
   if (!headerValue) return undefined;
   const parsed = Number.parseInt(headerValue, 10);
@@ -51,6 +70,10 @@ async function requestJson<T>(
   },
 ): Promise<T> {
   const headers: Record<string, string> = {};
+  if (installationPaths.has(path)) {
+    const installation = installationId();
+    if (installation) headers['X-Oson-Installation'] = installation;
+  }
 
   if (options.body !== undefined && !options.formData) {
     headers['Content-Type'] = 'application/json';

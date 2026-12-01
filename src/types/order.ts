@@ -44,6 +44,7 @@ export interface CreateOrderPayload {
 }
 
 export interface CustomerOrderItem {
+  thumbnailUrl?: string | null;
   variantId: string;
   sku: string;
   title: string;
@@ -55,6 +56,7 @@ export interface CustomerOrderItem {
 }
 
 export interface CustomerOrderResponse {
+  payment?: { confirmed: string | null; remaining: string | null; pending: string; payable: boolean; refunded?: string; netPaid?: string | null } | null;
   id: string;
   orderNumber: string;
   status: OrderStatus;
