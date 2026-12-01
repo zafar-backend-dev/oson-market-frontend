@@ -35,12 +35,13 @@ export function LegalLinks({ language, profile = false }: { language: Language; 
 
 type Request = (method: 'POST', path: string, body?: string, signal?: AbortSignal) => Promise<Response>;
 
-export function LegalPage({ kind, language, request, eligible, accountId, onAccountDeleted }: {
+export function LegalPage({ kind, language, request, eligible, accountId, reviewerDeletion, onAccountDeleted }: {
   kind: 'privacy' | 'terms' | 'delete' | 'contact' | 'about';
   language: Language;
   request: Request;
   eligible: boolean;
   accountId?: string;
+  reviewerDeletion?: boolean;
   onAccountDeleted?: () => void;
 }) {
   const ru = language === 'ru';
@@ -66,7 +67,7 @@ export function LegalPage({ kind, language, request, eligible, accountId, onAcco
     return <main className="deletion-page">
       <Link className="deletion-brand" to="/" aria-label="Oson Market"><SiteLogo language={language} size="lg" imgClassName="!h-16 !max-w-[240px]" /></Link>
       <AccountDeletionFlow language={language} request={request} eligible={eligible}
-        accountId={accountId} onAccountDeleted={onAccountDeleted} />
+        accountId={accountId} reviewerDeletion={reviewerDeletion} onAccountDeleted={onAccountDeleted} />
     </main>;
   }
 

@@ -77,11 +77,12 @@ type Request = (method: 'POST', path: string, body?: string, signal?: AbortSigna
 const stageIcons = [ShieldCheck, Archive, ClipboardCheck, Trash2];
 const reasonValues = ['privacy', 'unused', 'other'];
 
-export function AccountDeletionFlow({ language, request, eligible, accountId, onAccountDeleted }: {
+export function AccountDeletionFlow({ language, request, eligible, accountId, reviewerDeletion, onAccountDeleted }: {
   language: Language;
   request: Request;
   eligible: boolean;
   accountId?: string;
+  reviewerDeletion?: boolean;
   onAccountDeleted?: () => void;
 }) {
   const { clearCart } = useCart();
@@ -91,6 +92,8 @@ export function AccountDeletionFlow({ language, request, eligible, accountId, on
   const [step, setStep] = useState(0);
   const [email, setEmail] = useState('');
   const [sent, setSent] = useState(false);
+  const [reviewerPassword, setReviewerPassword] = useState('');
+  const reviewerMode = eligible && reviewerDeletion === true;
   const [confirmed, setConfirmed] = useState(false);
   const [reason, setReason] = useState('');
   const [receipt, setReceipt] = useState('');
@@ -145,6 +148,18 @@ export function AccountDeletionFlow({ language, request, eligible, accountId, on
         const response = await send('status', { receipt }, signal);
         if (!response.ok) throw new Error();
         setStatus((await response.json()).status);
+      } else if (reviewerMode && !token) {
+        const response = await request(
+          'POST',
+          '/api/users/delete-account/reviewer-link',
+          JSON.stringify({ password: reviewerPassword }),
+          signal
+        );
+        setReviewerPassword('');
+        if (!response.ok) throw new Error();
+        const result = await response.json();
+        if (typeof result.token !== 'string' || !result.token) throw new Error();
+        setToken(result.token);
       } else if (!token) {
         const response = eligible
           ? await request('POST', '/api/users/delete-account/request-link', undefined, signal)
@@ -202,6 +217,7 @@ export function AccountDeletionFlow({ language, request, eligible, accountId, on
     return () => window.removeEventListener('popstate', close);
   }, []);
   function requestAgain() {
+    setReviewerPassword('');
     setToken('');
     setMaskedEmail('');
     setStep(0);
@@ -245,14 +261,23 @@ export function AccountDeletionFlow({ language, request, eligible, accountId, on
       <div className="deletion-content">
         <span className="deletion-icon"><Mail /></span>
         <h1>{t.title}</h1>
-        <p>{t.intro} {t.expiry}</p>
+        {reviewerMode ? <>
+          <p>{language === 'ru' ? 'Подтвердите текущий пароль.' : 'Joriy parolingizni tasdiqlang.'}</p>
+          <label className="deletion-field">
+            {language === 'ru' ? 'Пароль' : 'Parol'}
+            <input type="password" required maxLength={72}
+              autoComplete="current-password"
+              value={reviewerPassword}
+              onChange={e => setReviewerPassword(e.target.value)} />
+          </label>
+        </> : <p>{t.intro} {t.expiry}</p>}
         {!eligible && <label className="deletion-field">{language === 'ru' ? 'Электронная почта' : 'Elektron pochta'}
           <input value={email} onChange={event => setEmail(event.target.value)} required type="email"
             autoComplete="email" maxLength={255} placeholder="name@example.com" />
         </label>}
       </div>
       <div className="deletion-actions"><button className="deletion-button" disabled={busy}>
-        {busy ? t.wait : t.send}<ArrowRight size={18} aria-hidden="true" />
+        {busy ? t.wait : reviewerMode ? t.next : t.send}<ArrowRight size={18} aria-hidden="true" />
       </button></div>
     </form> : error === 'invalid' || (!maskedEmail && error) ? <div className="deletion-form">
       <div className="deletion-content deletion-state" role="alert">

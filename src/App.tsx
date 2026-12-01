@@ -671,6 +671,7 @@ function OsonMarketShell({ language, onUpdateLanguage }: OsonMarketShellProps) {
         <Route path="/terms" element={<><StoreHeader language={language} profile={profile} profileComplete={profile ? isProfileComplete(profile) : false} onLanguageChange={handleLanguageChange} onLogout={handleLogout} /><LegalPage kind="terms" language={language} request={requestAndroidRelease} eligible={profile?.role === 'USER'} /></>} />
         <Route path="/delete-account" element={<LegalPage kind="delete" language={language}
           request={requestAndroidRelease} eligible={profile?.role === 'USER'} accountId={profile?.id}
+          reviewerDeletion={profile?.reviewerTestAccount === true && profile?.role === "USER" && profile?.email?.toLowerCase() === "osonmarket.delete.test@gmail.com"}
           onAccountDeleted={clearDeletedAccountSession} />} />
         <Route path="/contact" element={<><StoreHeader language={language} profile={profile} profileComplete={profile ? isProfileComplete(profile) : false} onLanguageChange={handleLanguageChange} onLogout={handleLogout} /><LegalPage kind="contact" language={language} request={requestAndroidRelease} eligible={profile?.role === 'USER'} /></>} />
       <Route path="/download" element={<><StoreHeader language={language} profile={profile} profileComplete={profile ? isProfileComplete(profile) : false} onLanguageChange={handleLanguageChange} onLogout={handleLogout} /><AppDownloadPage key="download" language={language} apkUrl={ANDROID_APK_URL} /></>} />
