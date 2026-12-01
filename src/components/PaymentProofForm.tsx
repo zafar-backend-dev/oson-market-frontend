@@ -3,7 +3,7 @@ import { Expand, ImagePlus, Send, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { API_BASE_URL } from '../constants';
 import { fetchWithSessionRefresh, sessionManager } from '../services/sessionManager';
-import { preparePaymentProofImage } from '../services/paymentProofImage';
+import { preparePaymentProofImage, readPaymentProofAsDataUrl } from '../services/paymentProofImage';
 import type { Language } from '../types/auth';
 
 const labels = {
@@ -49,15 +49,42 @@ export function PaymentProofForm({ endpoint, language, onSubmitted }: {
   const [phase, setPhase] = useState<'prepare' | 'upload' | 'submit'>();
   const [progress, setProgress] = useState(0);
   const picker = useRef<HTMLInputElement>(null);
+  const previewFallbackAttempted = useRef(false);
+  const previewFallbackFile = useRef<File | undefined>(undefined);
   const pending = useRef<AbortController | null>(null);
   const preparing = useRef(false);
   const uploaded = useRef<{ file: File; proofId: string } | null>(null);
 
   useEffect(() => {
     if (!file) return;
-    const url = URL.createObjectURL(file);
-    setPreview(url);
-    return () => URL.revokeObjectURL(url);
+    let disposed = false;
+    let objectUrl: string | undefined;
+    previewFallbackAttempted.current = false;
+    previewFallbackFile.current = file;
+
+    try {
+      objectUrl = URL.createObjectURL(file);
+      setPreview(objectUrl);
+    } catch {
+      console.info('[payment-proof-image]', { stage: 'preview-url', result: 'blob-url-unavailable',
+        mimeType: file.type || '(empty)', extension: file.name.split('.').pop()?.toLowerCase() || '(none)',
+        sizeBytes: file.size });
+      void readPaymentProofAsDataUrl(file).then(dataUrl => {
+        if (!disposed) setPreview(dataUrl);
+      }).catch(() => {
+        if (!disposed) {
+          setInvalidPreview(true);
+          setError(t.unreadable);
+          console.info('[payment-proof-image]', { stage: 'preview-data-url', result: 'filereader-failed' });
+        }
+      });
+    }
+
+    return () => {
+      disposed = true;
+      if (previewFallbackFile.current === file) previewFallbackFile.current = undefined;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
   }, [file]);
   useEffect(() => () => pending.current?.abort(), []);
 
@@ -74,6 +101,10 @@ export function PaymentProofForm({ endpoint, language, onSubmitted }: {
       uploaded.current = null;
     } catch (failure) {
       const reason = failure instanceof Error ? failure.message : 'invalid';
+      const diagnosticCode = reason === 'tooLarge' || reason === 'unreadable' || reason === 'invalid' ? reason : 'unknown';
+      console.info('[payment-proof-image]', { stage: 'prepare', result: 'failed', code: diagnosticCode,
+        mimeType: next.type || '(empty)', extension: next.name.split('.').pop()?.toLowerCase() || '(none)',
+        sizeBytes: next.size });
       setError(reason === 'tooLarge' ? t.large : reason === 'unreadable' ? t.unreadable : t.invalid);
       setFile(undefined);
       setPreview('');
@@ -126,7 +157,27 @@ export function PaymentProofForm({ endpoint, language, onSubmitted }: {
       className="relative grid w-full place-items-center overflow-hidden rounded-lg border border-[#e1e6dc] bg-slate-50"
       onClick={() => setZoom(true)}>
       <img alt={t.title} src={preview} className="h-44 w-full object-contain"
-        onError={() => { setInvalidPreview(true); setError(t.unreadable); }} />
+        onError={() => {
+          if (!file || file !== previewFallbackFile.current || previewFallbackAttempted.current || preview.startsWith('data:')) {
+            setInvalidPreview(true);
+            setError(t.unreadable);
+            console.info('[payment-proof-image]', { stage: 'preview-data-url', result: 'failed' });
+            return;
+          }
+          previewFallbackAttempted.current = true;
+          console.info('[payment-proof-image]', { stage: 'preview-url', result: 'retry-with-filereader-data-url',
+            mimeType: file.type || '(empty)', extension: file.name.split('.').pop()?.toLowerCase() || '(none)',
+            sizeBytes: file.size });
+          void readPaymentProofAsDataUrl(file).then(dataUrl => {
+            if (file === previewFallbackFile.current) setPreview(dataUrl);
+          }).catch(() => {
+            if (file === previewFallbackFile.current) {
+              setInvalidPreview(true);
+              setError(t.unreadable);
+              console.info('[payment-proof-image]', { stage: 'preview-data-url', result: 'failed' });
+            }
+          });
+        }} />
       <Expand aria-hidden="true" size={18} className="absolute bottom-2 right-2 rounded bg-white p-0.5 text-slate-800" />
     </button>}
     <div className="flex flex-wrap gap-2">
