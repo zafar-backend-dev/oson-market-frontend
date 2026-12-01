@@ -11,6 +11,7 @@ import type {
   RequestEmailChangePayload,
   ResetPasswordPayload,
   SignInPayload,
+  SignInResponse,
   SignInVerifyPayload,
   SignUpPayload,
   SignUpVerifyPayload,
@@ -33,7 +34,7 @@ export const OTP_MAX_ATTEMPTS = 5;
 const inFlightGoogleExchanges = new Map<string, Promise<TokenResponse>>();
 
 const installationPaths = new Set([
-  '/api/auth/sign-in/verify', '/api/auth/sign-up/verify',
+  '/api/auth/sign-in', '/api/auth/sign-in/verify', '/api/auth/sign-up/verify',
   '/api/auth/google/exchange', '/api/auth/google/mobile/exchange',
 ]);
 
@@ -159,10 +160,11 @@ export const authApi = {
     });
   },
 
-  signIn(payload: SignInPayload, language: Language): Promise<ChallengeResponse> {
-    return requestJson<ChallengeResponse>('/api/auth/sign-in', {
+  signIn(payload: SignInPayload, language: Language): Promise<SignInResponse> {
+    return requestJson<SignInResponse>('/api/auth/sign-in', {
       method: 'POST',
       language,
+      credentials: 'include',
       skipAuthRetry: true,
       body: {
         login: payload.login.trim().toLowerCase(),

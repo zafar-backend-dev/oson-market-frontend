@@ -726,6 +726,13 @@ export function StoreHeader({
 
   return (
     <header className="bg-white border-b border-[#e6e4dd] sticky top-0 z-30 w-full">
+      {profile?.reviewerTestAccount && (
+        <div role="status" className="border-b border-amber-200 bg-amber-50 px-3 py-2 text-center text-xs font-medium text-amber-950">
+          {language === 'ru'
+            ? 'Тестовый режим: переводы не выполняются, заказы не отправляются.'
+            : 'Sinov rejimi: pul o‘tkazmang, buyurtmalar haqiqiy jo‘natilmaydi.'}
+        </div>
+      )}
       {/* Row 1: Strict 3-Zone Header (Left: Logo | Center: Adaptive Nav | Right: Cart, Notifications, Language & Account) */}
       <div className="max-w-[1360px] mx-auto px-3 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3 sm:gap-4 lg:gap-6">
         {/* Zone 1: Brand Wordmark / Dynamic Site Logo */}

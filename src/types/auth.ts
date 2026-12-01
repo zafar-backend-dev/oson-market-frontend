@@ -75,10 +75,13 @@ export interface ChallengeResponse {
   message: string;
 }
 
+export type SignInResponse = ChallengeResponse | TokenResponse;
+
 export interface TokenResponse {
   accessToken: string;
   tokenType: string;
   expiresIn: number;
+  reviewerTestMode?: boolean;
 }
 
 export interface MessageResponse {
@@ -93,6 +96,7 @@ export interface UserProfile {
   language: string;
   firstName: string | null;
   lastName: string | null;
+  reviewerTestAccount?: boolean;
   phone: string | null;
   avatarUrl: string | null;
   emailVerifiedAt: string | null;
@@ -112,4 +116,5 @@ export interface AuthSession {
   tokenType: string;
   expiresIn: number;
   expiresAt: number;
+  reviewerTestMode?: boolean;
 }

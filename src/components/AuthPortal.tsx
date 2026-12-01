@@ -352,6 +352,10 @@ export function AuthPortal({
     try {
       const payload = { login: values.login, password: values.password, ...consent };
       const res = await authApi.signIn(payload, language);
+      if ('accessToken' in res) {
+        await onAuthenticated(buildAuthSession(res), 'sign-in');
+        return;
+      }
       setChallenge({
         flowType: 'sign-in',
         challengeId: res.challengeId,
@@ -516,6 +520,10 @@ export function AuthPortal({
     try {
       if (challenge.flowType === 'sign-in' && challenge.signInPayload) {
         const res = await authApi.signIn(challenge.signInPayload, language);
+        if ('accessToken' in res) {
+          await onAuthenticated(buildAuthSession(res), 'sign-in');
+          return;
+        }
         setChallenge({
           ...challenge,
           challengeId: res.challengeId,

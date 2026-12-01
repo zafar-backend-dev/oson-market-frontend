@@ -41,6 +41,7 @@ export function buildAuthSession(tokenRes: TokenResponse): AuthSession {
     tokenType: tokenRes.tokenType || 'Bearer',
     expiresIn,
     expiresAt: Date.now() + expiresIn * 1000,
+    reviewerTestMode: tokenRes.reviewerTestMode === true,
   };
 }
 

@@ -228,6 +228,12 @@ export function GuestAuthModal({
     try {
       const payload = { login: values.login, password: values.password, ...consent };
       const res = await authApi.signIn(payload, language);
+      if ('accessToken' in res) {
+        const nextSession = buildAuthSession(res);
+        const freshProfile = await authApi.getProfile(nextSession.accessToken, language);
+        onAuthenticated(nextSession, freshProfile);
+        return;
+      }
       setChallenge({
         flowType: 'sign-in',
         challengeId: res.challengeId,
@@ -323,6 +329,12 @@ export function GuestAuthModal({
     try {
       if (challenge.flowType === 'sign-in' && challenge.signInPayload) {
         const res = await authApi.signIn(challenge.signInPayload, language);
+        if ('accessToken' in res) {
+          const nextSession = buildAuthSession(res);
+          const freshProfile = await authApi.getProfile(nextSession.accessToken, language);
+          onAuthenticated(nextSession, freshProfile);
+          return;
+        }
         setChallenge({
           ...challenge,
           challengeId: res.challengeId,
