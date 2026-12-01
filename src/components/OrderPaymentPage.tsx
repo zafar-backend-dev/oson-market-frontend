@@ -324,17 +324,17 @@ export function OrderPaymentPage({ language, onLanguageChange, profile, session,
   const activeCard = visibleCards.find(card => card.cardId === cardId);
   return <div className="min-h-screen bg-[#f7f6f2] text-slate-900" style={{ colorScheme: 'light' }}>
     <div><StoreHeader language={language} onLanguageChange={onLanguageChange} profile={profile} profileComplete onLogout={onLogout} /></div>
-    <main className="mx-auto max-w-[1040px] space-y-4 px-4 py-5 sm:px-6 sm:py-8">
+    <main className="mx-auto min-w-0 w-full max-w-[1040px] space-y-4 px-4 py-5 sm:px-6 sm:py-8">
       <Button icon={<ArrowLeft size={17} />} onClick={() => navigate(orderPath)}>{t.back}</Button>
-      <header className="rounded-xl border border-[#e1e6dc] bg-white p-4 sm:p-5">
-        <div className="flex items-center gap-3">
+      <header className="min-w-0 rounded-xl border border-[#e1e6dc] bg-white p-4 sm:p-5">
+        <div className="flex min-w-0 items-center gap-3">
           <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-[#e6f3e9] text-[#157742]"><WalletCards size={21} /></span>
-          <div><h1 className="m-0 text-xl font-bold sm:text-2xl">{t.title}</h1>
-            {order && <p className="m-0 text-sm text-slate-600">{order.orderNumber}</p>}</div>
+          <div className="min-w-0"><h1 className="m-0 text-xl font-bold sm:text-2xl">{t.title}</h1>
+            {order && <p className="m-0 max-w-full break-all text-sm text-slate-600 [overflow-wrap:anywhere]">{order.orderNumber}</p>}</div>
         </div>
                 {balance && <p data-payment-summary className={'mb-0 mt-3 text-sm font-semibold ' + paymentTone}>{paymentStatus}</p>}
         {order && <OrderCostBreakdown order={order} language={language} />}
-        {balance && <dl className="mb-0 mt-4 grid grid-cols-2 sm:grid-cols-4 gap-2 border-t border-[#edf0ea] pt-3">
+        {balance && <dl className="mb-0 mt-4 grid grid-cols-1 min-[360px]:grid-cols-2 sm:grid-cols-4 gap-2 border-t border-[#edf0ea] pt-3">
           {([[t.total, balance.total], [t.confirmed, balance.confirmed], [financial.refunded, balance.refunded], [financial.net, balance.netPaid], [tracking.pending, options!.pending], [t.remaining, balance.remaining]]).map(([label, value]) =>
             <div key={label} className="min-w-0"><dt className="text-xs text-slate-600">{label}</dt>
               <dd className="mb-0 mt-1 break-words text-sm font-bold sm:text-base">{money(value, balance.currency)}</dd></div>)}
@@ -383,9 +383,9 @@ export function OrderPaymentPage({ language, onLanguageChange, profile, session,
                   [t.holder, instructions.holderName, instructions.holderName],
                   [t.number, instructions.cardNumber.replace(/(.{4})(?=.)/g, '$1 '), instructions.cardNumber],
                   [t.exact, money(instructions.amount, instructions.balance.currency), instructions.amount]] as const).map(([label, display, raw]) =>
-                    <div key={label} className="flex items-center justify-between gap-2 py-2">
-                      <div className="min-w-0"><dt className="text-xs text-slate-600">{label}</dt><dd className="m-0 break-words font-semibold tabular-nums">{display || t.missing}</dd></div>
-                      {raw && <Button aria-label={t.copy + ': ' + label} icon={copied === label ? <Check size={16} /> : <Copy size={16} />}
+                    <div key={label} className="flex min-w-0 flex-wrap items-center justify-between gap-2 py-2">
+                      <div className="min-w-0 flex-1"><dt className="text-xs text-slate-600">{label}</dt><dd className="m-0 break-words font-semibold tabular-nums [overflow-wrap:anywhere]">{display || t.missing}</dd></div>
+                      {raw && <Button className="max-w-full shrink-0" aria-label={t.copy + ': ' + label} icon={copied === label ? <Check size={16} /> : <Copy size={16} />}
                         onClick={() => void copyText(label, raw)}>{copied === label ? t.copied : t.copy}</Button>}
                     </div>)}
               </dl>

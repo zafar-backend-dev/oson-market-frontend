@@ -42,9 +42,9 @@ export function PaymentTracking({ applications, language, onRetry }: {
     {!applications.length && <p className="m-0 text-sm text-slate-600">{t.empty}</p>}
     <ul className="m-0 list-none divide-y divide-[#edf0ea] p-0">
       {applications.map(item => <li key={item.id} data-payment-status={item.status} className="space-y-2 py-3">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <strong className="text-sm">{t.requested}: {item.amount.replace(/\B(?=(\d{3})+(?!\d)(?:\.|$))/g, ' ')} {item.currency} · {item.method === 'CASH' ? t.cash : item.method === 'MASTERCARD' ? 'Mastercard' : item.method}</strong>
-          <span className={'rounded-full px-2.5 py-1 text-xs font-semibold ' + tones[item.status]}>{t.status[item.status]}</span>
+        <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-2">
+          <strong className="min-w-0 break-words text-sm [overflow-wrap:anywhere]">{t.requested}: {item.amount.replace(/\B(?=(\d{3})+(?!\d)(?:\.|$))/g, ' ')} {item.currency} · {item.method === 'CASH' ? t.cash : item.method === 'MASTERCARD' ? 'Mastercard' : item.method}</strong>
+          <span className={'max-w-full whitespace-normal break-words rounded-full px-2.5 py-1 text-xs font-semibold ' + tones[item.status]}>{t.status[item.status]}</span>
         </div>
         <p className="m-0 break-words text-xs text-slate-600">№ {item.id} · {item.createdAt ? dates.format(new Date(item.createdAt)) : t.unavailable}</p>
         {item.rejectionReason && <p className="m-0 whitespace-pre-wrap break-words rounded-lg bg-red-50 p-2 text-sm text-red-900"><strong>{t.reason}</strong> · {item.rejectionReason}</p>}

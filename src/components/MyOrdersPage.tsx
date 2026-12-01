@@ -109,8 +109,8 @@ export function MyOrdersPage({
         onLogout={onLogout}
       />
 
-      <main className="flex-1 w-full max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
-        <div className="bg-white border border-[#e6e4dd] rounded-xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <main className="min-w-0 flex-1 w-full max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
+        <div className="min-w-0 bg-white border border-[#e6e4dd] rounded-xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div className="space-y-1">
             <div className="flex items-center gap-2 text-xs text-slate-500">
               <span>{t.brandName}</span>
@@ -119,10 +119,10 @@ export function MyOrdersPage({
                 {to.totalCountLabel}: {totalElements}
               </span>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 font-display">
+            <h1 className="max-w-full break-words text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 font-display">
               {to.myOrdersTitle}
             </h1>
-            <p className="text-sm text-slate-600">{to.myOrdersSubtitle}</p>
+            <p className="max-w-full break-words text-sm text-slate-600">{to.myOrdersSubtitle}</p>
           </div>
 
           <Button
@@ -183,32 +183,32 @@ export function MyOrdersPage({
             </div>
           ) : (
             <>
-              <div className="grid gap-3 p-3 sm:p-4 xl:grid-cols-2">
+              <div className="grid min-w-0 gap-3 p-3 sm:p-4 xl:grid-cols-2">
                 {orders.map(order => {
                   const tone = getOrderStatusTone(order.status);
                   const units = order.items.reduce((sum, item) => sum + item.quantity, 0);
                   const detail = `/orders/${encodeURIComponent(order.id)}`;
-                  return <article key={order.id} className="space-y-3 rounded-xl border border-[#e3e8e0] bg-white p-4 shadow-sm">
-                    <div className="flex gap-3">
+                  return <article key={order.id} className="min-w-0 space-y-3 rounded-xl border border-[#e3e8e0] bg-white p-3 shadow-sm sm:p-4">
+                    <div className="flex min-w-0 gap-3">
                       <OrderItemThumbnail key={order.items[0]?.thumbnailUrl} item={order.items[0]} />
                       <div className="min-w-0 flex-1">
                         <button type="button" onClick={() => navigate(detail)}
-                          className="break-all text-left font-mono text-sm font-bold text-slate-900 hover:text-[#15803d]">
+                          className="block max-w-full break-all text-left font-mono text-sm font-bold text-slate-900 hover:text-[#15803d] [overflow-wrap:anywhere]">
                           {order.orderNumber}
                         </button>
-                        <p className="m-0 text-xs text-slate-500">{formatOrderDateTime(order.placedAt, language)} · {units} {tc.cartItemsCountSuffix}</p>
-                        {order.items[0]?.title && <p className="m-0 truncate text-sm font-medium text-slate-700">{order.items[0].title}</p>}
+                        <p className="m-0 break-words text-xs leading-4 text-slate-500">{formatOrderDateTime(order.placedAt, language)} · {units} {tc.cartItemsCountSuffix}</p>
+                        {order.items[0]?.title && <p className="m-0 whitespace-normal break-words text-sm font-medium leading-5 text-slate-700 [overflow-wrap:anywhere]">{order.items[0].title}</p>}
                       </div>
                     </div>
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="text-xs font-medium text-slate-600">{to.orderStatusLabel}</span>
-                      <span className={`rounded-full bg-[#f7f8f4] px-2.5 py-1 text-xs font-semibold ${tone.text}`}>
+                      <span className={`max-w-full whitespace-normal break-words rounded-full bg-[#f7f8f4] px-2.5 py-1 text-xs font-semibold leading-4 ${tone.text}`}>
                         {orderFulfillmentLabel(order.status, language)}
                       </span>
                     </div>
                     <OrderPaymentOverview order={order} language={language} />
                     <Button type="link" size="small" onClick={() => navigate(detail)}
-                      className="!px-0 !font-semibold !text-[#15803d]">
+                      className="!h-auto !min-h-10 !max-w-full !whitespace-normal !px-0 !text-left !font-semibold !text-[#15803d]">
                       {to.viewDetailsAction}<ArrowRight size={15} />
                     </Button>
                   </article>;

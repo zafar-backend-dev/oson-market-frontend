@@ -32,7 +32,7 @@ export function OrderCostBreakdown({ order, language }: { order: CustomerOrderRe
       : order.fulfillmentMethod === 'DELIVERY' && order.shippingTotal === 0 ? t.free : amount(order.shippingTotal)]];
   if (order.distanceKm != null) values.push([t.distance, order.distanceKm + ' km']);
   if (order.pricePerKm != null) values.push([t.tariff, amount(order.pricePerKm)]);
-  return <dl className="mb-0 mt-3 grid grid-cols-2 gap-2 text-sm sm:grid-cols-3">
+  return <dl className="mb-0 mt-3 grid grid-cols-1 gap-2 text-sm min-[360px]:grid-cols-2 sm:grid-cols-3">
     {values.map(([label, value]) => <div key={label} className="min-w-0">
       <dt className="text-xs text-slate-600">{label}</dt><dd className="m-0 break-words font-semibold">{value}</dd>
     </div>)}
@@ -77,21 +77,22 @@ export function OrderPaymentOverview({ order, language, admin = false }: {
   const status = paid ? t.paid : partial ? t.partial : pending ? t.pending : refunded ? orderFinanceLabels[language].refunded : summary ? t.unpaid : t.unknown;
   const tone = paid ? 'bg-green-50 text-green-800' : partial || pending ? 'bg-amber-50 text-amber-800' : 'bg-slate-100 text-slate-700';
   const values = [[t.total, order.grandTotal], [t.confirmed, summary?.confirmed], [orderFinanceLabels[language].refunded, summary?.refunded], [orderFinanceLabels[language].net, net], [t.remaining, summary?.remaining]] as const;
-  return <section aria-label={t.payment} className="order-payment-overview space-y-3 rounded-lg border border-[#e2e9e2] bg-[#fafcf9] p-3">
-    <div className="flex flex-wrap items-center justify-between gap-2">
+  return <section aria-label={t.payment} className="order-payment-overview min-w-0 space-y-3 rounded-lg border border-[#e2e9e2] bg-[#fafcf9] p-3">
+    <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
       <h2 className="m-0 text-xs font-semibold text-slate-700">{t.payment}</h2>
-      <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${tone}`}>{status}</span>
+      <span className={`max-w-full whitespace-normal break-words rounded-full px-2.5 py-1 text-xs font-semibold leading-4 ${tone}`}>{status}</span>
     </div>
-    <dl className="grid grid-cols-3 gap-x-2 gap-y-2">
+    <dl className="grid grid-cols-1 gap-x-3 gap-y-2 min-[360px]:grid-cols-2">
       {values.map(([label, value]) => <div className="min-w-0" key={label}>
         <dt className="text-xs text-slate-600">{label}</dt>
-        <dd className="mt-0.5 break-words text-sm font-semibold text-slate-900">{money(value, order.currency, t.unknown)}</dd>
+        <dd className="mt-0.5 break-words text-[13px] font-semibold leading-5 text-slate-900 tabular-nums [overflow-wrap:anywhere]">{money(value, order.currency, t.unknown)}</dd>
       </div>)}
     </dl>
     {pending && <p className="m-0 text-xs text-amber-800">{t.pending} · {money(summary?.pending, order.currency, t.unknown)}</p>}
-    {!admin && <div className="flex flex-wrap gap-2">{summary?.payable && <Button type="primary" icon={<CreditCard size={16} />}
+    {!admin && <div className="grid grid-cols-1 gap-2 min-[380px]:grid-cols-2">{summary?.payable && <Button type="primary" icon={<CreditCard size={16} />}
+      className="!h-auto !min-h-10 !min-w-0 !max-w-full !whitespace-normal !px-2 !text-sm"
       onClick={() => navigate('/orders/' + encodeURIComponent(order.id) + '/payment')}>{partial ? t.rest : t.pay}</Button>}
-      <Button icon={<History size={15} />} onClick={() => navigate('/orders/' + encodeURIComponent(order.id) + '/payment')}>{paymentTrackingLabels[language].track}</Button>
+      <Button icon={<History size={15} />} className="!h-auto !min-h-10 !min-w-0 !max-w-full !whitespace-normal !px-2 !text-sm" onClick={() => navigate('/orders/' + encodeURIComponent(order.id) + '/payment')}>{paymentTrackingLabels[language].track}</Button>
     </div>}
   </section>;
 }

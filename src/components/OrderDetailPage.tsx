@@ -462,7 +462,7 @@ export function OrderDetailPage({
         onLogout={onLogout}
       />
 
-      <main className="flex-1 w-full max-w-[1120px] mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
+      <main className="min-w-0 flex-1 w-full max-w-[1120px] mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Button
             icon={<ArrowLeft className="w-4 h-4" />}
@@ -525,10 +525,10 @@ export function OrderDetailPage({
         ) : order ? (
           <div className="space-y-6">
             {/* Header Summary */}
-            <section className="bg-white border border-[#e6e4dd] rounded-xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-              <div className="space-y-1">
+            <section className="min-w-0 bg-white border border-[#e6e4dd] rounded-xl p-4 sm:p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+              <div className="min-w-0 space-y-1">
                 <div className="text-xs text-slate-500">{to.detailTitlePrefix}</div>
-                <h1 className="text-2xl font-bold text-slate-900 font-mono tabular-nums">
+                <h1 className="m-0 max-w-full break-all text-xl sm:text-2xl font-bold text-slate-900 font-mono tabular-nums [overflow-wrap:anywhere]">
                   {order.orderNumber}
                 </h1>
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs sm:text-sm text-slate-600 tabular-nums">
@@ -541,10 +541,10 @@ export function OrderDetailPage({
                 </div>
               </div>
 
-              <div className="flex flex-col sm:items-end gap-2.5">
+              <div className="flex min-w-0 flex-col sm:items-end gap-2.5">
                 <div className="sm:text-right space-y-1">
                   <div className="text-xs text-slate-500">{to.orderStatusLabel}</div>
-                  <div className={`text-sm font-semibold ${getOrderStatusTone(order.status).text}`}>
+                  <div className={`max-w-full whitespace-normal break-words text-sm font-semibold leading-5 ${getOrderStatusTone(order.status).text}`}>
                     {orderFulfillmentLabel(order.status, language)}
                   </div>
                 </div>
@@ -871,10 +871,10 @@ export function OrderDetailPage({
                         <div className="flex min-w-0 gap-3">
                           <OrderItemThumbnail key={item.thumbnailUrl} item={item} />
                           <div className="min-w-0 space-y-1">
-                          <div className="text-sm sm:text-base font-semibold text-slate-900">
+                          <div className="whitespace-normal break-words text-sm sm:text-base font-semibold text-slate-900 [overflow-wrap:anywhere]">
                             {item.title}
                           </div>
-                          <div className="text-xs font-mono text-slate-500">
+                          <div className="break-words text-xs font-mono text-slate-500 [overflow-wrap:anywhere]">
                             {item.variantTitle || (language === 'ru' ? 'Вариант' : 'Variant')}
                           </div>
                           <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600 tabular-nums">
@@ -899,7 +899,7 @@ export function OrderDetailPage({
                         </div>
 
                           </div>
-                        <div className="sm:text-right shrink-0">
+                        <div className="min-w-0 sm:text-right sm:shrink-0">
                           <div className="text-xs text-slate-500">{to.lineTotalLabel}</div>
                           <div className="text-base font-bold text-slate-900 tabular-nums">
                             {formatPriceLabel(item.lineTotal, language, order.currency)}
