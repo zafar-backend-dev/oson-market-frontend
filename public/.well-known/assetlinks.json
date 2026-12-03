@@ -3,7 +3,8 @@
     "target": {
       "package_name": "uz.osonmarket24.app",
       "sha256_cert_fingerprints": [
-        "D1:F7:D5:A1:83:E7:2F:E9:BF:3D:34:A3:80:DB:70:CE:82:13:10:66:7B:A0:19:17:2D:06:E1:6E:6D:3D:D6:97"
+        "D1:F7:D5:A1:83:E7:2F:E9:BF:3D:34:A3:80:DB:70:CE:82:13:10:66:7B:A0:19:17:2D:06:E1:6E:6D:3D:D6:97",
+        "6A:8F:4B:40:9B:8B:C4:F5:A1:E6:92:51:EA:0B:9F:82:20:98:2C:4A:9F:9A:D4:F7:AA:3C:DD:F5:1C:8E:19:47"
       ],
       "namespace": "android_app"
     },
